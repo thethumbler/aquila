@@ -166,7 +166,7 @@ static void signal_discard(struct proc *proc, sigset_t set)
 static void signal_wake(struct thread *thread)
 {
     if (thread->state == ISLEEP && thread->waitq)
-        thread_wakeup(thread);
+        waitq_wake_thread(thread);
     else
         sched_thread_kick(thread);
 }

@@ -26,8 +26,8 @@
 #include <net/netif.h>
 #include <net/socket.h>
 #include <net/tcp.h>
-#include <sys/proc.h>
-#include <sys/sched.h>
+#include <sys/waitq.h>
+#include <sys/caller.h>
 #include <sys/uaccess.h>
 
 #include <aquila/errno.h>
@@ -542,7 +542,7 @@ static int socket_tcp_bind(struct file *file, const struct sockaddr *addr, sockl
         return -EADDRNOTAVAIL;
 
     /* only root may bind to the ports below 1024 */
-    if (ntohs(port) && ntohs(port) < 1024 && curproc->uid)
+    if (ntohs(port) && ntohs(port) < 1024 && !caller_is_root())
         return -EACCES;
 
     return bind_port(pcb, ip, port);
@@ -582,7 +582,7 @@ static int socket_tcp_accept(struct file *file, struct file *conn, const struct 
         if (nonblock(file, 0))
             return -EAGAIN;
 
-        if ((err = sched_wait(&pcb->wait, until)))
+        if ((err = waitq_sleep_until(&pcb->wait, until)))
             return err < 0 ? err : -EAGAIN;
 
         if (pcb->state != TCP_LISTEN)
@@ -675,7 +675,7 @@ wait:
     /* if a signal ends the wait, the connection goes on being made
      * without us */
     while (pcb->state == TCP_SYN_SENT || pcb->state == TCP_SYN_RECEIVED)
-        if ((err = sched_wait(&pcb->wait, 0)) < 0)
+        if ((err = waitq_sleep_until(&pcb->wait, 0)) < 0)
             return err;
 
     if (pcb->connected && pcb->state != TCP_CLOSED)
@@ -718,7 +718,7 @@ static ssize_t socket_tcp_send(struct file *file, struct iobuf *io, int flags,
             if (nonblock(file, flags))
                 return sent ? (ssize_t) sent : -EAGAIN;
 
-            if ((r = sched_wait(&pcb->wait, until)))
+            if ((r = waitq_sleep_until(&pcb->wait, until)))
                 return sent ? (ssize_t) sent : r < 0 ? r : -EAGAIN;
 
             continue;
@@ -735,7 +735,7 @@ static ssize_t socket_tcp_send(struct file *file, struct iobuf *io, int flags,
             if (nonblock(file, flags))
                 return sent ? (ssize_t) sent : -EAGAIN;
 
-            if ((r = sched_wait(&pcb->wait, until)))
+            if ((r = waitq_sleep_until(&pcb->wait, until)))
                 return sent ? (ssize_t) sent : r < 0 ? r : -EAGAIN;
 
             continue;
@@ -850,7 +850,7 @@ static ssize_t socket_tcp_recv(struct file *file, struct iobuf *io, int flags,
         if (nonblock(file, flags))
             return got ? (ssize_t) got : -EAGAIN;
 
-        if ((r = sched_wait(&pcb->wait, until)))
+        if ((r = waitq_sleep_until(&pcb->wait, until)))
             return got ? (ssize_t) got : r < 0 ? r : -EAGAIN;
     }
 

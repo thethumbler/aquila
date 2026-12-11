@@ -26,7 +26,7 @@
 #include <dev/pci.h>
 #include <dev/blkcache.h>
 #include <dev/irq.h>
-#include <sys/sched.h>
+#include <sys/waitq.h>
 
 #include <ata.h>
 
@@ -40,7 +40,7 @@ static struct ata_channel channels[2];
  * signal doesn't end the wait: a transfer is never left halfway. */
 static void channel_acquire(struct ata_channel *ch)
 {
-    while (ch->busy && sched_running && curthread)
+    while (ch->busy && waitq_can_sleep())
         waitq_sleep_unint(&ch->wait);
 
     ch->busy = 1;

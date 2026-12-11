@@ -40,7 +40,7 @@ static int fd_ready(struct file *file, int write)
  * or NULL (any wakeup) if the file can't tell. Returns 0 or `-ENOMEM`. */
 static int fd_watch(struct file *file, int write)
 {
-    return poll_register(vfs_file_wait_queue(file, write));
+    return waitq_poll_register(vfs_file_wait_queue(file, write));
 }
 
 /** Returns the deadline of a timeout of `ns` ns: 0 for none (`ns` < 0). A
@@ -144,21 +144,21 @@ long sys_select(struct aquila_select_args *args)
             }
 
             if (err) {
-                poll_unregister(curthread);
+                waitq_poll_unregister(curthread);
                 return err;
             }
         }
 
         if (count || ns == 0 || timed_out) {
-            poll_unregister(curthread);
+            waitq_poll_unregister(curthread);
             break;
         }
 
         /* a wakeup of a queue that one of them waits on makes us look
          * again; a signal ends the wait with EINTR (POSIX: it isn't
          * restarted, except after a stop) */
-        timed_out = sched_wait(&curthread->poll_wait, until);
-        poll_unregister(curthread);
+        timed_out = waitq_sleep_until(&curthread->poll_wait, until);
+        waitq_poll_unregister(curthread);
 
         if (timed_out < 0) {
             return -ERESTARTNOHAND;
@@ -248,20 +248,20 @@ long sys_poll(struct pollfd *fds, nfds_t nfds, int timeout_ms)
         }
 
         if (err) {
-            poll_unregister(curthread);
+            waitq_poll_unregister(curthread);
             count = err;
             break;
         }
 
         if (count || ns == 0 || timed_out) {
-            poll_unregister(curthread);
+            waitq_poll_unregister(curthread);
             break;
         }
 
         /* a wakeup of a queue that one of them waits on makes us look
          * again; a signal ends the wait with EINTR (except after a stop) */
-        timed_out = sched_wait(&curthread->poll_wait, until);
-        poll_unregister(curthread);
+        timed_out = waitq_sleep_until(&curthread->poll_wait, until);
+        waitq_poll_unregister(curthread);
 
         if (timed_out < 0) {
             count = -ERESTARTNOHAND;

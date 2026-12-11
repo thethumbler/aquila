@@ -24,6 +24,7 @@
 
 #include <fs/vfs.h>
 #include <sys/jobctl.h>
+#include <sys/pid.h>
 
 #include <ds/queue.h>
 #include <ds/bitmap.h>
@@ -467,7 +468,7 @@ void proc_kill(struct proc *proc)
     struct session *session = proc->pgrp->session;
 
     if (session->leader == proc) {
-        session_ctty_release(session);
+        jobctl_ctty_release(session);
 
         session->leader = NULL;
     }
@@ -742,6 +743,40 @@ int proc_setpgid(struct proc *proc, pid_t pgid)
 }
 
 /**
+ * Says whether a process is running, by its ID (`sys/pid.h`).
+ *
+ * @param pid  the process's ID
+ * @return 1 if there is a process with it, and it hasn't exited
+ */
+int pid_alive(pid_t pid)
+{
+    struct proc *proc = proc_pid_find(pid);
+    return proc && proc->running;
+}
+
+/**
+ * Sends a signal to a process, by its ID (`sys/pid.h`).
+ *
+ * @param pid     the process's ID
+ * @param signal  the signal
+ * @return 0, `-ESRCH` if there is no such process, or `-EINVAL` for a
+ *         signal number that isn't one
+ */
+int pid_signal(pid_t pid, int signal)
+{
+    struct proc *proc = proc_pid_find(pid);
+
+    if (!proc)
+        return -ESRCH;
+
+    if (signal <= 0 || signal >= NSIG)
+        return -EINVAL;
+
+    signal_proc_send(proc, signal);
+    return 0;
+}
+
+/**
  * Frees a process group if no process is left in it, and its session if
  * that was the session's last group. A terminal whose foreground group or
  * session it was loses it.
@@ -755,7 +790,7 @@ void pgrp_release(struct pgroup *pgrp)
 
     struct session *session = pgrp->session;
 
-    session_fg_drop(session, pgrp);
+    jobctl_fg_drop(session, pgrp);
 
     queue_node_remove(session->pgps, pgrp->session_node);
     kfree(pgrp->procs);
@@ -764,7 +799,7 @@ void pgrp_release(struct pgroup *pgrp)
     if (session->pgps->count)
         return;
 
-    session_ctty_detach(session);
+    jobctl_ctty_detach(session);
 
     kfree(session->pgps);
     kfree(session);

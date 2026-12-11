@@ -16,10 +16,10 @@
 
 #include <core/system.h>
 #include <core/arch.h>
-#include <sys/sched.h>
+#include <sys/waitq.h>
 #include <dev/tty.h>
 #include <sys/uaccess.h>
-#include <sys/signal.h>
+#include <aquila/signal.h>
 #include <sys/jobctl.h>
 #include <aquila/fcntl.h>
 
@@ -109,7 +109,7 @@ static int tty_signal(struct tty *tty, char c)
     /* the signal is only queued: this runs from the driver, maybe in an
      * interrupt */
     if (tty->session)
-        session_fg_signal(tty->session, sig);
+        jobctl_fg_signal(tty->session, sig);
 
     return 1;
 }
@@ -262,16 +262,16 @@ int tty_can_read(struct tty *tty, size_t buffered)
 
 /**
  * Stops a background process that reads the terminal, writes it or
- * changes it (the rule is job control's, `session_background()`).
+ * changes it (the rule is job control's, `jobctl_background()`).
  *
  * @param tty  the terminal
  * @param sig  `SIGTTIN` for a read, `SIGTTOU` for a write or a change
- * @return 0 if the process may go on, or what `session_background()`
+ * @return 0 if the process may go on, or what `jobctl_background()`
  *         says: `-ERESTARTSYS` or `-EIO`
  */
 int tty_background(struct tty *tty, int sig)
 {
-    return session_background(tty->session, sig);
+    return jobctl_background(tty->session, sig);
 }
 
 /** Sends `n` bytes to the device. Returns whether it took all of them. */
@@ -497,12 +497,12 @@ int tty_ioctl(struct tty *tty, int request, void *argp)
             if (!tty->session)
                 return -ENOTTY;
 
-            pid_t sid = session_sid(tty->session);
+            pid_t sid = jobctl_sid(tty->session);
             return copyout(argp, &sid, sizeof(sid));
         case TIOCGPGRP: {
             /* without a foreground group, a value that is no process
              * group, as POSIX says */
-            pid_t pgid = tty->session ? session_fg_get(tty->session) : 0;
+            pid_t pgid = tty->session ? jobctl_fg_get(tty->session) : 0;
             if (!pgid)
                 pgid = 0x7fffffff;
             return copyout(argp, &pgid, sizeof(pgid));
@@ -515,13 +515,13 @@ int tty_ioctl(struct tty *tty, int request, void *argp)
             if (copyin(&pgid, argp, sizeof(pgid)))
                 return -EFAULT;
 
-            if (session_ctty(curproc) != tty)
+            if (jobctl_ctty() != tty)
                 return -ENOTTY;
 
             if ((err = tty_background(tty, SIGTTOU)))
                 return err;
 
-            return session_fg_set(tty->session, pgid);
+            return jobctl_fg_set(tty->session, pgid);
         }
         case TIOCGWINSZ:
             return copyout(argp, &tty->ws, sizeof(struct winsize));
@@ -540,7 +540,7 @@ int tty_ioctl(struct tty *tty, int request, void *argp)
             if (tty->session)
                 return -EPERM;
 
-            return session_ctty_acquire(curproc, tty, &tty_ctty_ops);
+            return jobctl_ctty_acquire(tty, &tty_ctty_ops);
         }
         default:
             /* a request that terminals don't have, as POSIX and Linux
@@ -555,7 +555,6 @@ int tty_ioctl(struct tty *tty, int request, void *argp)
  * Makes a new terminal, with the default modes (canonical, echo, signals,
  * `ICRNL`, `IXON`, `OPOST` with `ONLCR`) and the usual special characters.
  *
- * @param proc      the process making it (not used)
  * @param buf_size  the size of its line buffer, or 0 for `TTY_BUF_SIZE`
  * @param master    how the terminal sends output to its device
  * @param slave     how the terminal hands input to its readers
@@ -563,7 +562,7 @@ int tty_ioctl(struct tty *tty, int request, void *argp)
  * @param ref       set to the new terminal
  * @return 0, or `-ENOMEM`
  */
-int tty_new(struct proc *proc, size_t buf_size, ttyio master,
+int tty_new(size_t buf_size, ttyio master,
         ttyio slave, void *p, struct tty **ref)
 {
     struct tty *tty = NULL;
@@ -633,7 +632,7 @@ void tty_open(struct tty *tty, struct file *file)
         return;
 
     /* not a session leader, or one that has a terminal: it stays as is */
-    session_ctty_acquire(curproc, tty, &tty_ctty_ops);
+    jobctl_ctty_acquire(tty, &tty_ctty_ops);
 }
 
 /**
@@ -647,7 +646,7 @@ void tty_open(struct tty *tty, struct file *file)
 void tty_hangup(struct tty *tty)
 {
     if (tty->session)
-        session_ctty_release(tty->session);
+        jobctl_ctty_release(tty->session);
 }
 
 /**

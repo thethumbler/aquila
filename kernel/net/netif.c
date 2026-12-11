@@ -26,7 +26,7 @@
 #include <net/inet.h>
 #include <sys/callout.h>
 #include <sys/kthread.h>
-#include <sys/sched.h>
+#include <sys/waitq.h>
 
 #define NET_BUDGET      32      /* frames handled before other threads run */
 #define NET_BACKLOG     256     /* the most frames that may wait */
@@ -140,7 +140,7 @@ void net_callout_set(struct callout *c, uint64_t ns, void (*fn)(void *), void *a
 
     /* the thread may be sleeping until a later callout */
     if (net_thread)
-        thread_wakeup(net_thread);
+        waitq_wake_thread(net_thread);
 }
 
 /** Runs the network's thread: it takes the received frames up the stack
@@ -173,7 +173,7 @@ static void net_main(void *arg __unused)
             continue;
         }
 
-        sched_wait(&net_wait, callout_list_next(&net_callouts));
+        waitq_sleep_until(&net_wait, callout_list_next(&net_callouts));
     }
 }
 
@@ -310,7 +310,7 @@ static void rx_queue(struct netif *netif, struct netbuf *nb)
     rx_tail = nb;
     rx_count++;
 
-    thread_wakeup(net_thread);
+    waitq_wake_thread(net_thread);
 }
 
 /**

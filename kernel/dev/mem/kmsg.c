@@ -10,7 +10,7 @@
 #include <dev/dev.h>
 #include <fs/posix.h>
 #include <ds/ringbuf.h>
-#include <sys/sched.h>
+#include <sys/waitq.h>
 #include <console/earlycon.h>
 
 #include <memdev.h>

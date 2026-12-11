@@ -20,8 +20,8 @@
 #include <net/byteorder.h>
 #include <net/inet.h>
 #include <net/socket.h>
-#include <sys/proc.h>
-#include <sys/sched.h>
+#include <sys/waitq.h>
+#include <sys/caller.h>
 #include <sys/uaccess.h>
 
 #include <aquila/errno.h>
@@ -335,7 +335,7 @@ static int socket_inet_bind(struct file *file, const struct sockaddr *addr, sock
         return -EADDRNOTAVAIL;
 
     /* only root may bind to the ports below 1024 */
-    if (sock->proto == IP_PROTO_UDP && ntohs(port) && ntohs(port) < 1024 && curproc->uid)
+    if (sock->proto == IP_PROTO_UDP && ntohs(port) && ntohs(port) < 1024 && !caller_is_root())
         return -EACCES;
 
     return sock_bind(sock, ip, port);
@@ -496,7 +496,7 @@ static ssize_t socket_inet_recv(struct file *file, struct iobuf *io, int flags,
         if ((file->flags & O_NONBLOCK) || (flags & MSG_DONTWAIT))
             return -EAGAIN;
 
-        int r = sched_wait(&sock->recv_wait, until);
+        int r = waitq_sleep_until(&sock->recv_wait, until);
 
         if (r)
             return r < 0 ? r : -EAGAIN;
@@ -644,7 +644,7 @@ static int socket_inet_setsockopt(struct file *file, int level, int name, const 
              * on Linux */
             char name[17] = {0};
 
-            if (curproc->uid)
+            if (!caller_is_root())
                 return -EPERM;
 
             memcpy(name, val, MIN(len, (socklen_t) 16));

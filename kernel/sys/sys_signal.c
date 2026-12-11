@@ -279,7 +279,7 @@ long sys_sigtimedwait(const sigset_t *set, struct aquila_siginfo *info,
 
         /* nothing but a signal wakes it up, or the deadline */
         thread->sig_waiting = kset;
-        int r = sched_wait(&wait, until);
+        int r = waitq_sleep_until(&wait, until);
         thread->sig_waiting = 0;
 
         /* another signal, one it doesn't wait for: EINTR once its handler

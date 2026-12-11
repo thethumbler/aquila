@@ -72,7 +72,7 @@ void waitq_sleep_unint(struct waitq *waitq)
 /*
  * select() and poll() wait for any of several files. For each file, the
  * thread registers the wait queue that the file's readers (or writers)
- * sleep on (poll_register()), then sleeps on its own queue,
+ * sleep on (waitq_poll_register()), then sleeps on its own queue,
  * `thread->poll_wait`. A wakeup of any registered queue also wakes that
  * thread, which then looks at its files again. A file that can't say
  * which queue it uses registers NULL, which every wakeup matches.
@@ -109,7 +109,7 @@ static struct poll_reg **poll_chain(struct waitq *queue)
  * @param queue  the wait queue, or NULL to be woken by any wakeup
  * @return 0, or `-ENOMEM` if there was no memory for the registration
  */
-int poll_register(struct waitq *queue)
+int waitq_poll_register(struct waitq *queue)
 {
     struct thread *thread = curthread;
 
@@ -141,7 +141,7 @@ int poll_register(struct waitq *queue)
  *
  * @param thread  the thread whose registrations go
  */
-void poll_unregister(struct thread *thread)
+void waitq_poll_unregister(struct thread *thread)
 {
     while (thread->poll_regs) {
         struct poll_reg *r = thread->poll_regs;
@@ -213,7 +213,7 @@ void waitq_wakeup_nopoll(struct waitq *waitq)
  *
  * @param thread  the thread to wake up
  */
-void thread_wakeup(struct thread *thread)
+void waitq_wake_thread(struct thread *thread)
 {
     if (!thread->waitq)
         return;

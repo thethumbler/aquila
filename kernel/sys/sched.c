@@ -87,7 +87,7 @@ void sched_timer_tick(uint32_t period, int user)
 
         if (now >= thread->sleep_until) {
             sched_timer_cancel(thread);
-            thread_wakeup(thread);
+            waitq_wake_thread(thread);
         }
     }
 
@@ -176,6 +176,17 @@ void sched_timer_cancel(struct thread *thread)
 }
 
 /**
+ * Says whether the caller may sleep (`waitq_can_sleep()`): the scheduler
+ * runs, and the caller is a thread.
+ *
+ * @return non-zero if it may
+ */
+int waitq_can_sleep(void)
+{
+    return sched_running && curthread;
+}
+
+/**
  * Puts the current thread to sleep on a wait queue until it is woken up,
  * a signal ends the sleep, or a deadline passes.
  *
@@ -184,7 +195,7 @@ void sched_timer_cancel(struct thread *thread)
  * @return 0 if the thread was woken up, 1 if the deadline passed, or
  *         `-ERESTARTSYS` if a signal ended the sleep
  */
-int sched_wait(struct waitq *waitq, uint64_t until)
+int waitq_sleep_until(struct waitq *waitq, uint64_t until)
 {
     if (until) {
         if (arch_rtime_ns() >= until)
@@ -213,7 +224,7 @@ int sched_sleep(uint64_t until)
 {
     int r;
 
-    while (!(r = sched_wait(&naps, until)))
+    while (!(r = waitq_sleep_until(&naps, until)))
         ;
 
     return r < 0 ? r : 0;

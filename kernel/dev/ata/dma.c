@@ -18,7 +18,7 @@
 #include <cpu/io.h>
 #include <mm/mm.h>
 #include <mm/buddy.h>
-#include <sys/sched.h>
+#include <sys/waitq.h>
 #include <aquila/errno.h>
 
 #include <ata.h>
@@ -121,7 +121,7 @@ static int dma_transfer(struct ata_drive *drive, uint64_t lba, size_t count, int
     /* a process sleeps until the interrupt; before there are processes
      * (mounting the root, loading init at boot), the status is polled */
     while (!ch->done) {
-        if (sched_running && curthread) {
+        if (waitq_can_sleep()) {
             waitq_sleep_unint(&ch->irq_wait);
         } else {
             uint8_t bm_status = io_in8(&ch->bm, BM_STATUS);

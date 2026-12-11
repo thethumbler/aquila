@@ -19,7 +19,8 @@
 #include <fs/posix.h>
 #include <dev/dev.h>
 #include <dev/tty.h>
-#include <sys/sched.h>
+#include <sys/waitq.h>
+#include <sys/caller.h>
 #include <aquila/errno.h>
 #include <ds/ringbuf.h>
 
@@ -231,7 +232,7 @@ static int pts_new(struct pty *pty, struct vnode **ref)
     dev_t dev = DEV(136 + pty->id / 256, pty->id % 256);
 
     /* the opener's, and writable by the group like other terminals */
-    struct uio uio = {.uid = curproc->uid, .gid = curproc->gid};
+    struct uio uio = {.uid = caller_uid(), .gid = caller_gid()};
 
     struct vnode *pts = NULL;
     int err = 0;
@@ -359,11 +360,10 @@ static inline int pty_id_get(void)
  * Makes a new pseudo-terminal: its rings, its terminal, its master and its
  * slave, `/dev/pts/N`.
  *
- * @param proc    the process making it
  * @param master  set to the master's vnode
  * @return 0, or a negative errno (`-ENOSPC` if every number is taken)
  */
-int pty_new(struct proc *proc, struct vnode **master)
+int pty_new(struct vnode **master)
 {
     int err = 0, id = -1;
     struct pty *pty = NULL;
@@ -386,7 +386,7 @@ int pty_new(struct proc *proc, struct vnode **master)
         goto error;
     }
 
-    if ((err = tty_new(proc, 0, pty_master_write, pty_slave_write, pty, &pty->tty)))
+    if ((err = tty_new(0, pty_master_write, pty_slave_write, pty, &pty->tty)))
         goto error;
 
     pty->tty->dev = &ptmdev;
@@ -466,7 +466,7 @@ static void pty_free(struct pty *pty)
 int ptmx_open(struct file *file)
 {
     struct vnode *ptmx = file->vnode;
-    int err = pty_new(curproc, &file->vnode);
+    int err = pty_new(&file->vnode);
 
     /* the file is the new master now */
     if (!err)

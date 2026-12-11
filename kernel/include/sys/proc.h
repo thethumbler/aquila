@@ -34,7 +34,7 @@ struct session {
     struct proc *leader;
 
     /** its controlling terminal's handle (what its driver gave
-     *  `session_ctty_acquire()`), or NULL, and how to tell it */
+     *  `jobctl_ctty_acquire()`), or NULL, and how to tell it */
     void *ctty;
     const struct ctty_ops *ctty_ops;
 

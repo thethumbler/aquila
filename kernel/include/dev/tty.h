@@ -4,10 +4,12 @@
 #include <core/system.h>
 
 struct tty;
+struct session;
 
 #include <aquila/termios.h>
 #include <aquila/ioctl.h>
-#include <sys/proc.h>
+#include <sys/waitq.h>
+#include <fs/vfs.h>
 #include <fs/iobuf.h>
 
 /*
@@ -82,7 +84,7 @@ struct tty {
 #define TTY_BUF_SIZE 512
 
 /* The line discipline's operations (dev/tty/generic.c). */
-int     tty_new(struct proc *proc, size_t buf_size, ttyio master, ttyio slave, void *p, struct tty **ref);
+int     tty_new(size_t buf_size, ttyio master, ttyio slave, void *p, struct tty **ref);
 int     tty_free(struct tty *tty);
 ssize_t tty_master_write(struct tty *tty, size_t size, void *buf);
 ssize_t tty_slave_write(struct tty *tty, size_t size, void *buf);

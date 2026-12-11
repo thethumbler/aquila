@@ -10,8 +10,8 @@
 #include <core/string.h>
 #include <net/byteorder.h>
 #include <net/inet.h>
-#include <sys/proc.h>
-#include <sys/sched.h>
+#include <sys/waitq.h>
+#include <sys/caller.h>
 #include <sys/uaccess.h>
 
 #include <aquila/errno.h>
@@ -158,7 +158,7 @@ int inet_ifioctl(int request, void *argp)
 
         case SIOCADDRT:
         case SIOCDELRT:
-            if (curproc->uid)
+            if (!caller_is_root())
                 return -EPERM;
 
             return route(request, argp);
@@ -199,7 +199,7 @@ static int ifreq_request(int request, struct ifreq *ifr)
 
     int set = request == SIOCSIFFLAGS || request == SIOCSIFADDR || request == SIOCSIFNETMASK;
 
-    if (set && curproc->uid)
+    if (set && !caller_is_root())
         return -EPERM;
 
     uint32_t ip;

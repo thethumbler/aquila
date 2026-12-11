@@ -150,7 +150,7 @@ shows how waiting works for anything that can have no data yet (a pipe,
 a terminal): it reads; if nothing came and it isn't the end of the file,
 it returns `EAGAIN` with `O_NONBLOCK`, else sleeps on the vnode's
 `read_queue` until a writer wakes it, or a signal or a timeout comes
-(`sched_wait()`). `posix_file_write()` is the mirror image, on the
+(`waitq_sleep_until()`). `posix_file_write()` is the mirror image, on the
 `write_queue`. A regular file never waits.
 
 ## Moving bytes: the iobuf
@@ -283,7 +283,7 @@ once, and the vnode reference goes.
 `poll()` and `select()` wait until any of several files can be read or
 written. Each file says which queue a reader or writer of it would sleep
 on (`vfs_file_wait_queue()`: the file's `wait_queue`, else its vnode's
-`read_queue` or `write_queue`; a socket's own); the thread registers on all of them (`poll_register()`,
+`read_queue` or `write_queue`; a socket's own); the thread registers on all of them (`waitq_poll_register()`,
 [`sys/waitq.c`](../../kernel/sys/waitq.c)) and sleeps. A wakeup of any
 of those queues wakes it to look again. A file that can't say what it
 would sleep on registers `NULL`, which any wakeup matches.
@@ -442,7 +442,7 @@ Nearly nothing. The VFS is written against the kernel's interfaces only:
 | `kernel/fs/sync.c`                       | kernel | (stubs)                                      |
 | `kernel/dev/blkcache.c`                  | kernel | the disks' block cache                       |
 | `kernel/sys/sys_file.c`                  | kernel | the file system calls, `do_openat()`         |
-| `kernel/sys/waitq.c`                     | kernel | `poll_register()`                            |
+| `kernel/sys/waitq.c`                     | kernel | `waitq_poll_register()`                            |
 
 ## References
 

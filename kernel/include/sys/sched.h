@@ -43,10 +43,9 @@ struct cpu *sched_thread_cpu(struct thread *thread);
 void sched_thread_kick(struct thread *thread);
 void sched_thread_killed(void);
 
-/* Sleeping until a time, or on a wait queue with a deadline; the real
- * time timers. */
+/* Sleeping until a time (on a wait queue with a deadline, it is
+ * waitq_sleep_until()); the real time timers. */
 int  sched_sleep(uint64_t until);
-int  sched_wait(struct waitq *waitq, uint64_t until);
 void sched_timer_cancel(struct thread *thread);
 void sched_alarm(struct proc *proc, uint64_t value, uint64_t interval,
                  uint64_t *old_value, uint64_t *old_interval);

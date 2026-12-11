@@ -19,8 +19,7 @@
 
 #include <dev/i8042.h>
 
-#include <sys/proc.h>
-#include <sys/sched.h>
+#include <sys/waitq.h>
 
 #include <dev/dev.h>
 #include <fs/devfs.h>
@@ -40,7 +39,7 @@ struct dev ps2mousedev;
 #define BUF_SIZE    1024
 
 static struct ringbuf *mouse_ring = RINGBUF_NEW(BUF_SIZE);   /* the bytes received */
-static struct proc *proc = NULL;    /* the process that has it open */
+static int in_use;      /* whether a process has it open */
 static struct waitq *mouse_read_queue = &(struct waitq){0};  /* readers sleep here */
 
 /* how many of the replies to the reset done at open are still to come:
@@ -126,10 +125,10 @@ int ps2mouse_probe()
  * (`EACCES` otherwise), and resets the mouse. */
 static int ps2mouse_file_open(struct file *file)
 {
-    if (proc) /* only one process can have the mouse open */
+    if (in_use) /* only one process can have the mouse open */
         return -EACCES;
 
-    proc = curproc;
+    in_use = 1;
     file->vnode->read_queue = mouse_read_queue;    
 
     /* make it a plain PS/2 mouse again, whatever the last opener made it
@@ -155,7 +154,7 @@ static int ps2mouse_file_can_read(struct file *file, size_t size)
 /** Closes `/dev/mouse`: another process may open it now. */
 static int ps2mouse_file_close(struct file *file)
 {
-    proc = NULL;
+    in_use = 0;
     return posix_file_close(file);
 }
 

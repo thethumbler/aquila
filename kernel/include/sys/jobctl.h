@@ -13,8 +13,8 @@
  * the process layer an opaque handle (what it passes back) and the
  * `ctty_ops` it is told by, and never touches a session or a process
  * group's fields. The link goes both ways, and these functions are the
- * only ones that change it: `session_ctty_acquire()` and
- * `session_ctty_release()` call the terminal's `attach` and `detach`, so
+ * only ones that change it: `jobctl_ctty_acquire()` and
+ * `jobctl_ctty_release()` call the terminal's `attach` and `detach`, so
  * the terminal always knows whether it has a session.
  *
  * A session has at most one controlling terminal, a terminal at most one
@@ -31,19 +31,19 @@ struct ctty_ops {
 };
 
 /* the link */
-int     session_ctty_acquire(struct proc *proc, void *ctty, const struct ctty_ops *ops);
-void    session_ctty_release(struct session *session);
-void   *session_ctty(struct proc *proc);
-pid_t   session_sid(struct session *session);
+int     jobctl_ctty_acquire(void *ctty, const struct ctty_ops *ops);
+void    jobctl_ctty_release(struct session *session);
+void   *jobctl_ctty(void);
+pid_t   jobctl_sid(struct session *session);
 
 /* the foreground group */
-pid_t   session_fg_get(struct session *session);
-int     session_fg_set(struct session *session, pid_t pgid);
-void    session_fg_signal(struct session *session, int sig);
-int     session_background(struct session *session, int sig);
+pid_t   jobctl_fg_get(struct session *session);
+int     jobctl_fg_set(struct session *session, pid_t pgid);
+void    jobctl_fg_signal(struct session *session, int sig);
+int     jobctl_background(struct session *session, int sig);
 
 /* from proc.c, where sessions and process groups end */
-void    session_ctty_detach(struct session *session);
-void    session_fg_drop(struct session *session, struct pgroup *pgrp);
+void    jobctl_ctty_detach(struct session *session);
+void    jobctl_fg_drop(struct session *session, struct pgroup *pgrp);
 
 #endif /* ! _SYS_JOBCTL_H */

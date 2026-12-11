@@ -62,7 +62,7 @@ int thread_kill(struct thread *thread)
         return -EINVAL;
 
     /* release its resources */
-    poll_unregister(thread);
+    waitq_poll_unregister(thread);
     arch_thread_kill(thread);
     thread->state = ZOMBIE;
     return 0;

@@ -17,6 +17,10 @@
 # sys and fs depend on each other, at this granularity: the system call
 # layer is above the VFS, and the VFS sleeps and copies from user memory.
 #
+# dev and net use sys only through its services, not through the process
+# layer's own headers (sys/proc.h, sys/sched.h...): the headers listed in
+# SYS_SERVICES below.
+#
 # core/main.c ties the subsystems together, and is left out. arch/ is
 # the other side of the arch_*() contract, and isn't checked.
 #
@@ -40,6 +44,18 @@ allowed() {     # from, to
     return 1
 }
 
+# what dev and net may include of sys: sleeping and waking, the caller, a
+# process by its ID, user memory, job control, callouts, kernel threads,
+# rebooting
+SYS_SERVICES="sys/waitq.h sys/caller.h sys/pid.h sys/uaccess.h sys/jobctl.h sys/callout.h sys/kthread.h sys/reboot.h"
+
+service() {     # header
+    for h in $SYS_SERVICES; do
+        [ "$h" = "$1" ] && return 0
+    done
+    return 1
+}
+
 found=$(mktemp) || exit 2
 trap 'rm -f "$found"' EXIT
 
@@ -51,7 +67,11 @@ for sub in core mm sys fs dev net; do
         while read -r to header; do
             case "$to" in core|mm|sys|fs|dev|net) ;; *) continue ;; esac
             [ "$to" = "$sub" ] && continue
-            allowed "$sub" "$to" || echo "$f $header"
+            allowed "$sub" "$to" || { echo "$f $header"; continue; }
+
+            case "$sub:$to" in
+                dev:sys|net:sys) service "$header" || echo "$f $header" ;;
+            esac
         done
     done
 done | sort -u > "$found"

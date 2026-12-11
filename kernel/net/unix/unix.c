@@ -13,7 +13,8 @@
 
 #include <core/system.h>
 #include <aquila/ioctl.h>
-#include <sys/sched.h>
+#include <sys/waitq.h>
+#include <sys/caller.h>
 #include <fs/vfs.h>
 #include <ds/ringbuf.h>
 #include <net/socket.h>
@@ -211,7 +212,7 @@ static int socket_unix_bind(struct file *file, const struct sockaddr *addr, sock
     struct sockaddr_un *addr_un = (struct sockaddr_un *) addr;
 
     int err = 0;
-    struct uio uio = PROC_UIO(curproc);
+    struct uio uio = caller_uio();
 
     if ((err = unix_addr_check(addr)))
         return err;
@@ -280,7 +281,7 @@ static int socket_unix_connect(struct file *file, const struct sockaddr *addr, s
 
     int err = 0;
     struct vnode *vnode = NULL;
-    struct uio uio = PROC_UIO(curproc);
+    struct uio uio = caller_uio();
 
     if ((err = unix_addr_check(addr)))
         return err;

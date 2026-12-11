@@ -15,18 +15,18 @@
 #include <aquila/errno.h>
 
 /**
- * Makes a terminal the controlling terminal of a process's session, and
- * the process's group its foreground group. Only a session leader that
+ * Makes a terminal the controlling terminal of the caller's session, and
+ * the caller's group its foreground group. Only a session leader that
  * has none can take one. (That no other session has the terminal is the
  * terminal's to check.)
  *
- * @param proc  the process
  * @param ctty  the terminal's handle
  * @param ops   how to tell it
  * @return 0, or `-EPERM`
  */
-int session_ctty_acquire(struct proc *proc, void *ctty, const struct ctty_ops *ops)
+int jobctl_ctty_acquire(void *ctty, const struct ctty_ops *ops)
 {
+    struct proc *proc = curproc;
     struct session *session = proc->pgrp->session;
 
     if (session->leader != proc || session->ctty)
@@ -47,7 +47,7 @@ int session_ctty_acquire(struct proc *proc, void *ctty, const struct ctty_ops *o
  *
  * @param session  the session
  */
-void session_ctty_detach(struct session *session)
+void jobctl_ctty_detach(struct session *session)
 {
     if (!session->ctty)
         return;
@@ -67,7 +67,7 @@ void session_ctty_detach(struct session *session)
  *
  * @param session  the session
  */
-void session_ctty_release(struct session *session)
+void jobctl_ctty_release(struct session *session)
 {
     if (!session->ctty)
         return;
@@ -77,19 +77,19 @@ void session_ctty_release(struct session *session)
         signal_pgrp_send(session->fg, SIGCONT);
     }
 
-    session_ctty_detach(session);
+    jobctl_ctty_detach(session);
 }
 
 /**
- * Returns a process's controlling terminal's handle, or NULL.
+ * Returns the caller's controlling terminal's handle, or NULL.
  */
-void *session_ctty(struct proc *proc)
+void *jobctl_ctty(void)
 {
-    return proc->pgrp->session->ctty;
+    return curproc->pgrp->session->ctty;
 }
 
 /** Returns a session's ID. */
-pid_t session_sid(struct session *session)
+pid_t jobctl_sid(struct session *session)
 {
     return session->sid;
 }
@@ -98,7 +98,7 @@ pid_t session_sid(struct session *session)
  * Returns a session's foreground process group's ID, or 0 if it has
  * none.
  */
-pid_t session_fg_get(struct session *session)
+pid_t jobctl_fg_get(struct session *session)
 {
     return session->fg ? session->fg->pgid : 0;
 }
@@ -110,7 +110,7 @@ pid_t session_fg_get(struct session *session)
  * @param pgid     the group's ID
  * @return 0, or `-EPERM` if the session has no such group
  */
-int session_fg_set(struct session *session, pid_t pgid)
+int jobctl_fg_set(struct session *session, pid_t pgid)
 {
     queue_for (node, session->pgps) {
         struct pgroup *pg = node->value;
@@ -128,7 +128,7 @@ int session_fg_set(struct session *session, pid_t pgid)
  * Sends a signal to a session's foreground group, if it has one. The
  * signal is only queued: this can be called from a driver's interrupt.
  */
-void session_fg_signal(struct session *session, int sig)
+void jobctl_fg_signal(struct session *session, int sig)
 {
     if (session && session->fg)
         signal_pgrp_send(session->fg, sig);
@@ -136,7 +136,7 @@ void session_fg_signal(struct session *session, int sig)
 
 /** Called when a process group ends: if it was its session's foreground
  * group, there is none. */
-void session_fg_drop(struct session *session, struct pgroup *pgrp)
+void jobctl_fg_drop(struct session *session, struct pgroup *pgrp)
 {
     if (session->fg == pgrp)
         session->fg = NULL;
@@ -156,7 +156,7 @@ void session_fg_drop(struct session *session, struct pgroup *pgrp)
  *         call is made again once it is continued); or `-EIO` for a read
  *         with `SIGTTIN` ignored or blocked, or from an orphaned group
  */
-int session_background(struct session *session, int sig)
+int jobctl_background(struct session *session, int sig)
 {
     struct proc *proc = curproc;
 

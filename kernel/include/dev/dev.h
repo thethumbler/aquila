@@ -8,7 +8,6 @@ struct dev;
 
 #include <mm/vm.h>
 #include <fs/vfs.h>
-#include <sys/proc.h>
 #include <fs/iobuf.h>
 
 /*

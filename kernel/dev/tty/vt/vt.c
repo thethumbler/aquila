@@ -28,8 +28,10 @@
 #include <dev/dev.h>
 #include <dev/vt.h>
 #include <fs/posix.h>
-#include <sys/sched.h>
-#include <sys/signal.h>
+#include <sys/waitq.h>
+#include <sys/pid.h>
+#include <sys/caller.h>
+#include <aquila/signal.h>
 #include <sys/uaccess.h>
 
 MALLOC_DEFINE(M_VT, "vt", "virtual terminal display");
@@ -243,7 +245,7 @@ static int vt_setup(struct vt *vt)
     if (!vt->in)
         return -ENOMEM;
 
-    if ((err = tty_new(NULL, 0, vt_tty_output, vt_tty_input, vt, &vt->tty)))
+    if ((err = tty_new(0, vt_tty_output, vt_tty_input, vt, &vt->tty)))
         return err;
 
     vt->tty->input_flush = vt_input_flush;
@@ -263,18 +265,11 @@ struct vt *vt_foreground(void)
     return fg;
 }
 
-/** Returns whether a process is still running. */
-static int proc_alive(pid_t pid)
-{
-    struct proc *proc = proc_pid_find(pid);
-    return proc && proc->running;
-}
-
 /** Undoes the modes that a process which is gone had set on a terminal
  * (graphics mode, raw keyboard, `VT_PROCESS`). */
 static void vt_check(struct vt *vt)
 {
-    if (vt->kd_pid && !proc_alive(vt->kd_pid)) {
+    if (vt->kd_pid && !pid_alive(vt->kd_pid)) {
         vt->kd_pid  = 0;
         vt->kb_mode = K_XLATE;
         vt_keyboard_reset();
@@ -285,7 +280,7 @@ static void vt_check(struct vt *vt)
         }
     }
 
-    if (vt->mode_pid && !proc_alive(vt->mode_pid)) {
+    if (vt->mode_pid && !pid_alive(vt->mode_pid)) {
         vt->mode_pid = 0;
         vt->mode = (struct vt_mode) {.mode = VT_AUTO};
     }
@@ -295,10 +290,7 @@ static void vt_check(struct vt *vt)
  * mode. */
 static void vt_signal(struct vt *vt, int signal)
 {
-    struct proc *proc = proc_pid_find(vt->mode_pid);
-
-    if (proc && signal > 0 && signal < NSIG)
-        signal_proc_send(proc, signal);
+    pid_signal(vt->mode_pid, signal);
 }
 
 /** Switches to terminal `id` (an index) at once: it is set up if
@@ -532,7 +524,7 @@ static int vt_kd_ioctl(struct vt *vt, int request, void *argp)
             vt->kd_mode = arg;
 
             if (arg == KD_GRAPHICS) {
-                vt->kd_pid = curproc->pid;
+                vt->kd_pid = caller_pid();
 
                 if (vt == fg && display->cursor)
                     display->cursor(0, 0, 0);
@@ -568,7 +560,7 @@ static int vt_kd_ioctl(struct vt *vt, int request, void *argp)
             vt->kb_mode = arg;
 
             if (arg != K_XLATE && arg != K_UNICODE)
-                vt->kd_pid = curproc->pid;
+                vt->kd_pid = caller_pid();
 
             return 0;
 
@@ -596,7 +588,7 @@ static int vt_kd_ioctl(struct vt *vt, int request, void *argp)
                 return -EINVAL;
 
             vt->mode = mode;
-            vt->mode_pid = mode.mode == VT_PROCESS ? curproc->pid : 0;
+            vt->mode_pid = mode.mode == VT_PROCESS ? caller_pid() : 0;
 
             /* nothing waits for the process anymore: do the pending
              * switch */

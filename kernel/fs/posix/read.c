@@ -66,7 +66,7 @@ ssize_t posix_file_read(struct file *file, struct iobuf *io)
         } else {
             /* wait until there is data, the time is up (0 bytes), or a
              * signal comes */
-            int r = sched_wait(file->vnode->read_queue, until);
+            int r = waitq_sleep_until(file->vnode->read_queue, until);
 
             if (r)
                 return r < 0 ? r : 0;

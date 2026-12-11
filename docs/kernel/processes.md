@@ -72,8 +72,8 @@ link to its controlling terminal and its foreground group, and the process
 layer is what changes them ([`sys/jobctl.h`](../../kernel/include/sys/jobctl.h)):
 the terminal's driver (`dev/tty/`) gives it an opaque handle and a
 `struct ctty_ops` (`attach`, `detach`), and asks through
-`session_ctty_acquire()`, `session_ctty_release()`, `session_fg_set()`,
-`session_fg_signal()` and `session_background()`. It never looks inside a
+`jobctl_ctty_acquire()`, `jobctl_ctty_release()`, `jobctl_fg_set()`,
+`jobctl_fg_signal()` and `jobctl_background()`. It never looks inside a
 session or a group, and `sys/` doesn't include the terminal's header. A group is freed with its
 last process, a session with its last group (`pgrp_release()`). A group
 is *orphaned* when none of its members has a parent in another group of
@@ -188,7 +188,20 @@ while (!what_we_wait_for())
   something changed, not that what it waits for is there. That's why the
   sleep is always in a loop.
 
-`sched_wait(queue, until)` sleeps on a queue with a deadline: the thread
+`waitq_can_sleep()` says whether the caller may sleep at all: the
+scheduler runs, and the caller is a thread (not boot, an interrupt or the
+idle loop); a driver that can't polls instead (the ATA driver does).
+
+Everything a driver or a protocol takes from the process layer is in
+four small headers, each named by its prefix: `sys/waitq.h` (`waitq_*`,
+above), `sys/caller.h` (`caller_*`: the calling process's owner, whether
+it is the superuser, its ID and its file system identity),
+`sys/pid.h` (`pid_alive()`, `pid_signal()`: a process found by its ID,
+for a driver that must not keep a pointer to it) and `sys/jobctl.h`
+(`jobctl_*`, the terminals' job control). `mk/check-layering.sh` keeps
+`dev/` and `net/` to them, and out of `sys/proc.h` and `sys/sched.h`.
+
+`waitq_sleep_until(queue, until)` sleeps on a queue with a deadline: the thread
 also goes on a list of timed threads, which the boot CPU's tick looks
 through, waking those whose time is up (`sched_timer_tick()`). It returns
 1 if the time was up. `sched_sleep()` (for `nanosleep()` and
@@ -197,7 +210,7 @@ through, waking those whose time is up (`sched_timer_tick()`). It returns
 end of the ready list, if another thread is ready (`arch_yield()`).
 
 `select()` and `poll()` wait for any of several files: the thread
-registers the wait queue of each (`poll_register()`) and sleeps on its
+registers the wait queue of each (`waitq_poll_register()`) and sleeps on its
 own (`thread->poll_wait`); a wakeup of any registered queue wakes it too.
 
 **Nothing here allocates.** A thread is linked into the ready list or
@@ -521,7 +534,7 @@ with zeros, and a signal handler starts with the registers as they were.
 | `kernel/include/sys/thread.h`               | kernel  | threads                                      |
 | `kernel/sys/proc.c`                         | kernel  | pids, groups, sessions, `proc_kill()`, `proc_reap()`, descriptors |
 | `kernel/sys/thread.c`                       | kernel  | threads                                      |
-| `kernel/sys/waitq.c`, `include/sys/waitq.h` | kernel  | wait queues, `poll_register()`               |
+| `kernel/sys/waitq.c`, `include/sys/waitq.h` | kernel  | wait queues, `waitq_poll_register()`               |
 | `kernel/include/ds/list.h`                  | kernel  | lists linked through their entries           |
 | `kernel/sys/kthread.c`                      | kernel  | process 0 and kernel threads                 |
 | `kernel/sys/sched.c`                        | kernel  | the scheduler, the tick, timed waits, alarms |

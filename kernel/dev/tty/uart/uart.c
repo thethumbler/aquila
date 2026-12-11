@@ -16,7 +16,7 @@
 #include <fs/posix.h>
 #include <ds/queue.h>
 #include <ds/ringbuf.h>
-#include <sys/sched.h>
+#include <sys/waitq.h>
 
 #define UART_BUF 64
 
@@ -221,7 +221,7 @@ static int uart_setup(struct uart *u, struct vnode *vnode)
     struct tty *tty = NULL;
     int err = -ENOMEM;
 
-    if (!in || !out || (err = tty_new(curproc, 0, uart_master_write, uart_slave_write, u, &tty))) {
+    if (!in || !out || (err = tty_new(0, uart_master_write, uart_slave_write, u, &tty))) {
         ringbuf_free(in);
         ringbuf_free(out);
         return err;

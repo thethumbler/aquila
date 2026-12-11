@@ -90,7 +90,7 @@ struct thread {
     int      sig_oldmask_set;
     sigset_t sig_oldmask;
 
-    /** when it waits with a deadline (sched_wait()): the deadline, in
+    /** when it waits with a deadline (waitq_sleep_until()): the deadline, in
      *  arch_rtime_ns() time */
     uint64_t sleep_until;
 
@@ -113,7 +113,7 @@ struct thread {
      *  that woke it returns (sched_thread_wake()): the network's thread */
     int urgent;
 
-    /** in select() or poll(): what it waits for (poll_register()), and
+    /** in select() or poll(): what it waits for (waitq_poll_register()), and
      *  where it sleeps meanwhile */
     struct poll_reg *poll_regs;
     struct waitq poll_wait;
