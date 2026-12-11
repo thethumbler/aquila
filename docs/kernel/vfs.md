@@ -390,7 +390,8 @@ bitmaps are written to the device at once. Writes reach the disk when the
 block cache writes them back: at the cache's next use once a block has
 been dirty for five seconds, when half the cache is dirty, on `sync()`,
 and before rebooting or powering off. `sync()` is the
-block cache's flush (`kdev_sync()`); there is no `fsync()`, and the
+block cache's flush (`vfs_media_sync()`, which the device layer
+registers as `kdev_sync()`); there is no `fsync()`, and the
 VFS's own `vfs_sync()` ([`fs/sync.c`](../../kernel/fs/sync.c)) isn't
 implemented.
 

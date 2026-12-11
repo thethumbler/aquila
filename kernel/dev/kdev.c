@@ -15,6 +15,7 @@
 #include <fs/vfs.h>
 #include <fs/posix.h>
 #include <fs/pagecache.h>
+#include <fs/procfs.h>
 #include <dev/blkcache.h>
 
 MALLOC_DEFINE(M_KDEV_BLK, "kdev-blk", "kdev block buffer");
@@ -486,6 +487,36 @@ static const struct fs kdev_node = {
     },
 };
 
+/** Makes `/proc/devices`: the registered device drivers. */
+static ssize_t procfs_devices(off_t off, size_t size, char *buf)
+{
+    char dev_buf[512];
+    int sz = 0;
+
+    sz += snprintf(dev_buf + sz, sizeof(dev_buf) - sz, "chrdev:\n");
+    for (int i = 0; i < 256 && (size_t) sz < sizeof(dev_buf); ++i)
+        if (chrdev[i])
+            sz += snprintf(dev_buf + sz, sizeof(dev_buf) - sz, "%d\t%s\n", i, chrdev[i]->name);
+
+    if ((size_t) sz < sizeof(dev_buf))
+        sz += snprintf(dev_buf + sz, sizeof(dev_buf) - sz, "\nblkdev:\n");
+
+    for (int i = 0; i < 256 && (size_t) sz < sizeof(dev_buf); ++i)
+        if (blkdev[i])
+            sz += snprintf(dev_buf + sz, sizeof(dev_buf) - sz, "%d\t%s\n", i, blkdev[i]->name);
+
+    if (sz > (int) sizeof(dev_buf))
+        sz = sizeof(dev_buf);
+
+    if (off < sz) {
+        ssize_t ret = MIN(size, (size_t)(sz - off));
+        memcpy(buf, dev_buf + off, ret);
+        return ret;
+    }
+
+    return 0;
+}
+
 /**
  * Starts the device layer, at boot: the VFS is told what to do for a
  * device node, and the block cache is to write back its old blocks along
@@ -497,4 +528,6 @@ void kdev_init()
 
     vfs_devnode_register(&kdev_node);
     vfs_flusher_add(blkcache_flush_old);
+    vfs_media_sync_register(kdev_sync);
+    procfs_register("devices", procfs_devices);
 }

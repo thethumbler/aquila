@@ -5,6 +5,7 @@
  * arguments in and the results out.
  */
 
+#include <net/socket.h>
 #include "syscalls.h"
 
 /**

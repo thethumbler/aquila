@@ -1682,7 +1682,7 @@ long sys_sync(void)
     syscall_log(LOG_DEBUG, "sync()\n");
 
     int err = vm_cache_flush_all();
-    int ret = kdev_sync();
+    int ret = vfs_media_sync();
 
     return err ? err : ret;
 }
@@ -1712,7 +1712,7 @@ long sys_fsync(int fd)
     }
 
     int err = S_ISREG(file->vnode->mode) ? vm_cache_flush(file->vnode) : 0;
-    int ret = kdev_sync();
+    int ret = vfs_media_sync();
 
     return err ? err : ret;
 }

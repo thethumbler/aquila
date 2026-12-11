@@ -151,7 +151,9 @@ read and write, 8 MiB of it, in 4 KiB blocks of 8 sectors:
   mapping it might read the disk, the driver waiting for itself.
 
 `kdev_sync()` writes the cache back, then asks each block driver to
-flush its disk's own write cache (`sync`).
+flush its disk's own write cache (`sync`). The kernel reaches it through
+`vfs_media_sync()`, which `kdev_init()` fills in. `/proc/devices` is the
+device layer's too: it adds the file with `procfs_register()`.
 
 **The ramdisk** ([`dev/rd/ramdisk.c`](../../kernel/dev/rd/ramdisk.c)) is
 the first boot module, the initramfs, shown as block device 1: reads and

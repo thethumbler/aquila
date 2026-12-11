@@ -286,45 +286,10 @@ static ssize_t procfs_buddyinfo(off_t off, size_t size, char *buf)
     return 0;
 }
 
-/** Makes `/proc/devices`: the registered device drivers. */
-static ssize_t procfs_devices(off_t off, size_t size, char *buf)
-{
-    char dev_buf[512];
-
-    int sz = 0;
-
-    extern struct dev *chrdev[256];
-    extern struct dev *blkdev[256];
-
-    sz += snprintf(dev_buf + sz, sizeof(dev_buf) - sz, "chrdev:\n");
-    for (int i = 0; i < 256; ++i) {
-        if (chrdev[i]) {
-            sz += snprintf(dev_buf + sz, sizeof(dev_buf) - sz, "%d\t%s\n", i, chrdev[i]->name);
-            if ((size_t) sz >= sizeof(dev_buf))
-                break;
-        }
-    }
-
-    sz += snprintf(dev_buf + sz, sizeof(dev_buf) - sz, "\nblkdev:\n");
-    for (int i = 0; i < 256; ++i) {
-        if (blkdev[i]) {
-            sz += snprintf(dev_buf + sz, sizeof(dev_buf) - sz, "%d\t%s\n", i, blkdev[i]->name);
-            if ((size_t) sz >= sizeof(dev_buf))
-                break;
-        }
-    }
-
-    if (off < sz) {
-        ssize_t ret = MIN(size, (size_t)(sz - off));
-        memcpy(buf, dev_buf + off, ret);
-        return ret;
-    }
-
-    return 0;
-}
-
 /* the top directory's files */
-static struct procfs_entry entries[] = {
+#define PROCFS_MAX  16
+
+static struct procfs_entry entries[PROCFS_MAX] = {
     {"meminfo", procfs_meminfo},
     {"cmdline", procfs_cmdline},
     {"rdcmdline", procfs_rdcmdline},
@@ -335,10 +300,29 @@ static struct procfs_entry entries[] = {
     {"buddyinfo", procfs_buddyinfo},
     {"kvmem", procfs_kvmem},
     {"mounts", procfs_mounts},
-    {"devices", procfs_devices},
 };
 
-#define PROCFS_ENTRIES  (sizeof(entries)/sizeof(entries[0]))
+/* how many there are: these, and what others registered */
+static size_t nentries = 10;   /* the ones above */
+#define PROCFS_ENTRIES  nentries
+
+/**
+ * Adds a file to the top directory of procfs, for a subsystem that has
+ * something to show (`/proc/devices` is the device layer's).
+ *
+ * @param name  the file's name
+ * @param read  makes its text: from an offset, into a kernel buffer, and
+ *              returns how many bytes there are
+ * @return 0, or `-ENOSPC` if there is no room
+ */
+int procfs_register(char *name, ssize_t (*read)(off_t off, size_t size, char *buf))
+{
+    if (nentries == PROCFS_MAX)
+        return -ENOSPC;
+
+    entries[nentries++] = (struct procfs_entry){name, read};
+    return 0;
+}
 
 /** Makes a process's `status`: its IDs, its state and its threads'. */
 static ssize_t procfs_proc_status(int pid, off_t off, size_t size, void *buf)

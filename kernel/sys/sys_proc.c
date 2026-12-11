@@ -838,7 +838,7 @@ long sys_msync(void *addr, size_t len, int flags)
     int err = vm_space_msync(&curproc->vm_space, start, start + PAGE_ROUND(len));
 
     if (!err && (flags & MS_SYNC))
-        err = kdev_sync();
+        err = vfs_media_sync();
 
     return err;
 }

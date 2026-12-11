@@ -1,5 +1,3 @@
-kernel/include/sys/proc.h dev/dev.h
 kernel/mm/fault.c sys/sched.h
 kernel/mm/mm.c sys/sched.h
-kernel/sys/reboot.c dev/dev.h
-kernel/sys/syscalls.h net/socket.h
+kernel/sys/sys_net.c net/socket.h

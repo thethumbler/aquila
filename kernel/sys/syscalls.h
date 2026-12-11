@@ -24,7 +24,7 @@
 
 #include <fs/iobuf.h>
 
-#include <net/socket.h>
+#include <aquila/socket.h>
 
 #include <aquila/errno.h>
 #include <aquila/dirent.h>

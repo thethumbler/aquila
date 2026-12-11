@@ -13,7 +13,6 @@ struct session;
 #include <sys/waitq.h>
 #include <sys/thread.h>
 #include <sys/signal.h>
-#include <dev/dev.h>
 
 struct ctty_ops;
 

@@ -274,6 +274,11 @@ int vfs_vsync(struct vnode *vnode, int mode);
 int vfs_fssync(struct vnode *super, int mode);
 int vfs_sync(int mode);
 
+/* Writing what the disks hold in their own caches to the media: the device
+ * layer registers it (dev/kdev.c). Returns 0, or a negative errno. */
+void vfs_media_sync_register(int (*sync)(void));
+int  vfs_media_sync(void);
+
 ssize_t vfs_readdir(struct vnode *dir, off_t offset, struct dirent *dirent);
 int     vfs_finddir(struct vnode *dir, const char *name, struct dirent *dirent);
 int     vfs_dir_empty(struct vnode *dir);
