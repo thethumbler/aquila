@@ -178,16 +178,21 @@ static void isr_dispatch(struct x86_regs *regs)
          * on the way back; at an address with no mapping, or with one
          * that doesn't allow the access */
         if ((regs->cs & 3) == 3) {
-            signal_force(curthread, SIGSEGV, err == -EACCES ? SEGV_ACCERR : SEGV_MAPERR, addr);
+            signal_page_fault(curthread, err, addr, 1);
             x86_return_to_user(regs, 0);
             return;
         }
 
         /* one from the kernel, copying from or to user memory: the copy
          * fails with -EFAULT (a fault on the kernel's side of the copy is
-         * a bug, as anywhere else) */
-        if (addr < USER_STACK && uaccess_fixup(regs))
-            return;
+         * a bug, as anywhere else); a process out of memory is killed on
+         * its way back */
+        if (addr < USER_STACK) {
+            signal_page_fault(curthread, err, addr, 0);
+
+            if (uaccess_fixup(regs))
+                return;
+        }
 
         /* one from the kernel anywhere else, even at a user address, is a
          * bug: the kernel only touches user memory through copyin() and

@@ -6,6 +6,7 @@
  */
 
 #include "syscalls.h"
+#include <fs/pagecache.h>
 
 /**
  * Implements `_exit()`: ends the calling process. It doesn't return.

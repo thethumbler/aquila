@@ -31,7 +31,6 @@ struct vm_space {
     struct queue  vm_entries;
 };
 
-#include <fs/vfs.h>
 #include <mm/mm.h>
 #include <ds/hashmap.h>
 
@@ -58,10 +57,6 @@ struct vm_space {
 #define VM_URX  (VM_UR|VM_UX)        /**< user read/execute */
 #define VM_UWX  (VM_UW|VM_UX)        /**< user write/execute */
 #define VM_URWX (VM_UR|VM_UW|VM_UX)  /**< user read/write/execute */
-
-/* The kinds of vm objects. */
-#define VMOBJ_ZERO    0x0000         /**< pages of zeros */
-#define VMOBJ_FILE    0x0001         /**< a file's pages */
 
 /**
  * A mapping (map entry): a range of an address space, its permissions,
@@ -100,14 +95,37 @@ struct vm_entry {
     struct list_node obj_link;
 };
 
-/** A vm object's pager: reads its pages in, and writes them out. */
+/**
+ * A vm object's pager: whoever supplies the object's pages, and what
+ * `mm` asks of it. This is the whole of what `mm` knows about where a
+ * mapping's pages come from (the page cache's files, the architecture's
+ * signal return code): it doesn't look at the object's `p`. Every
+ * function but `in` may be NULL, for nothing to do.
+ */
 struct vm_pager {
+    /** what it is, for `/proc/<pid>/maps` */
+    const char *name;
+
     /** reads in the page at `off` into `*page`: 0, `-ENOMEM` if there was
      *  no memory, or `-EIO` if it couldn't be read */
     int (*in)(struct vm_object *vm_object, size_t off, struct vm_page **page);
 
-    /** writes out the page at `off` */
-    int (*out)(struct vm_object *vm_object, size_t off);
+    /** the object's first mapping was made: it is used now (a file's
+     *  object holds its vnode, which the pages are read from) */
+    void (*hold)(struct vm_object *vm_object);
+
+    /** its last mapping is gone: it isn't used anymore (its pages stay,
+     *  for whoever has them cached) */
+    void (*drop)(struct vm_object *vm_object);
+
+    /** a shared mapping is written to, through the page, which is mapped
+     *  writable once this returns (a file's page is made dirty, after
+     *  waiting for the pages dirty before it to be written back) */
+    void (*write_fault)(struct vm_object *vm_object, struct vm_page *vm_page);
+
+    /** writes the object's dirty pages out (`msync()`): 0, or a negative
+     *  errno */
+    int (*sync)(struct vm_object *vm_object);
 };
 
 /**
@@ -144,16 +162,13 @@ struct vm_object {
     /** its pages that have been read in, by their offset */
     struct hashmap *pages;
 
-    /** its kind (VMOBJ_*) */
-    int type;
-
     /** how many mappings it has */
     size_t ref;
 
     /** its pager */
     struct vm_pager *pager;
 
-    /** the pager's own data (a file's vnode) */
+    /** the pager's own data (a file's vnode): `mm` doesn't look at it */
     void *p;
 
     /** where a sequential read would read in next, for read-ahead */
@@ -230,20 +245,8 @@ void vm_anon_incref(struct vm_anon *vm_anon);
 void vm_anon_decref(struct vm_anon *vm_anon);
 void vm_anon_destroy(struct vm_anon *vm_anon);
 
-/* fs/vm_object.c and mm/vm_object.c: vm objects, and a file's pages (the
- * page cache) */
-struct vm_object *vm_object_vnode(struct vnode *vnode);
-void vnode_pages_update(struct vnode *vnode, off_t start, off_t end);
-void vnode_pages_free(struct vnode *vnode);
-ssize_t vm_cache_read(struct vnode *vnode, off_t off, struct iobuf *io);
-size_t vm_cache_reclaim(size_t want);
-size_t vm_cache_pages(void);
-size_t vm_cache_dirty_pages(void);
-void vm_cache_page_dirty(struct vm_object *vm_object, struct vm_page *vm_page);
-void vm_cache_dirty_throttle(void);
-int  vm_cache_flush(struct vnode *vnode);
-int  vm_cache_flush_all(void);
-void vm_cache_flusher_start(void);
+/* mm/vm_object.c: vm objects (a file's pages, the page cache, are in
+ * fs/pagecache.h) */
 int  vm_object_page_insert(struct vm_object *vm_object, struct vm_page *vm_page);
 void vm_object_incref(struct vm_object *vm_object);
 void vm_object_decref(struct vm_object *vm_object);
@@ -251,5 +254,6 @@ void vm_object_map(struct vm_object *vm_object, struct vm_entry *vm_entry);
 void vm_object_unmap(struct vm_object *vm_object, struct vm_entry *vm_entry);
 void vm_object_page_unmap(struct vm_object *vm_object, struct vm_page *vm_page);
 void vm_object_page_protect(struct vm_object *vm_object, struct vm_page *vm_page);
+int  vm_object_sync(struct vm_object *vm_object);
 
 #endif  /* ! _MM_VM_H */

@@ -56,6 +56,7 @@ void signal_action_set(struct proc *proc, int sig);
  * ignored, by its default action then, because the instruction would only
  * fault again. */
 void signal_force(struct thread *thread, int signal, int code, uintptr_t addr);
+void signal_page_fault(struct thread *thread, int err, uintptr_t addr, int user);
 
 /* Says whether a signal is pending that the thread doesn't block (or
  * waits for, in sigtimedwait()), which ends its interruptible sleeps. */

@@ -101,15 +101,20 @@ static void abort(struct aarch64_regs *r, int ec)
     }
 
     if (user) {
-        signal_force(curthread, SIGSEGV, err == -EACCES ? SEGV_ACCERR : SEGV_MAPERR, far);
+        signal_page_fault(curthread, err, far, 1);
         aarch64_return_to_user(r, 0);
         return;
     }
 
     /* the kernel's fault, while copying from or to user memory: the copy
-     * fails with -EFAULT */
-    if (far < USER_STACK && uaccess_fixup(r))
-        return;
+     * fails with -EFAULT (and a process out of memory is killed on its way
+     * back) */
+    if (far < USER_STACK) {
+        signal_page_fault(curthread, err, far, 0);
+
+        if (uaccess_fixup(r))
+            return;
+    }
 
     printk("kernel: page fault at %p%s\n", (void *) far,
            far < USER_STACK ? " (user memory, outside copyin/copyout)" : "");

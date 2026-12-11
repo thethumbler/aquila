@@ -12,12 +12,9 @@ kernel/fs/write.c dev/dev.h
 kernel/include/core/arch.h dev/irq.h
 kernel/include/core/arch.h sys/proc.h
 kernel/include/core/system.h mm/kvmem.h
-kernel/include/mm/vm.h fs/vfs.h
 kernel/include/sys/proc.h dev/dev.h
 kernel/mm/fault.c sys/sched.h
-kernel/mm/fault.c sys/signal.h
 kernel/mm/mm.c sys/sched.h
-kernel/mm/vm_object.c fs/vfs.h
 kernel/net/inet/socket.c dev/random.h
 kernel/net/inet/tcp_socket.c dev/random.h
 kernel/sys/reboot.c dev/dev.h

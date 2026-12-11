@@ -31,6 +31,11 @@ void   mm_page_decref(paddr_t paddr);
 size_t mm_page_ref(paddr_t paddr);
 void mm_page_dealloc(paddr_t paddr);
 
+/* Memory that is only borrowed, and given back when there is none left:
+ * `reclaim()` frees up to `want` pages, and returns how many it freed
+ * (the page cache's, fs/vm_object.c). */
+int  mm_shrinker_register(size_t (*reclaim)(size_t want));
+
 /* Maps and unmaps pages in an address space. */
 int  mm_page_map(struct pmap *pmap, vaddr_t vaddr, paddr_t paddr, int flags);
 int  mm_map(struct pmap *pmap, paddr_t paddr, vaddr_t vaddr, size_t size, int flags);

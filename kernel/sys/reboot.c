@@ -7,6 +7,7 @@
  */
 
 #include <core/system.h>
+#include <fs/pagecache.h>
 #include <core/arch.h>
 #include <sys/proc.h>
 #include <sys/signal.h>

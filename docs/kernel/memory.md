@@ -61,17 +61,23 @@ Shortcuts:
   (`buddy_reserved_done()`). The end of RAM is rounded down to 4 MiB:
   what's past it is lost.
 - The only reclaiming is the page cache's: when no page is left,
-  `mm_page_alloc()` takes back the cached pages of files that nothing
-  maps, the ones used least recently first, and tries again (see
-  [The virtual filesystem](vfs.md)). Nothing is swapped out.
+  `mm_page_alloc()` asks what has registered to give memory back
+  (`mm_shrinker_register()`; the page cache does), which takes back the
+  cached pages of files that nothing maps, the ones used least recently
+  first, and tries again (see [The virtual filesystem](vfs.md)). `mm`
+  doesn't know of files: it only knows there is memory that is borrowed.
+  Nothing is swapped out.
 
 **Out of memory is an error**, not a panic, as in xv6: `mm_page_alloc()`
 returns `NULL`, and each caller fails the way it can:
 
-- a page fault that finds no memory kills the process (`SIGKILL`): it
-  couldn't go on, the access would fault again. If the fault came from a
-  system call copying to or from the process's memory, the copy fails
-  (`EFAULT`) and the process is killed on its way back;
+- a page fault that finds no memory returns `-ENOMEM` from
+  `mm_page_fault()`, and the architecture's handler kills the process
+  (`SIGKILL`, `signal_page_fault()`): it couldn't go on, the access would
+  fault again. If the fault came from a system call copying to or from
+  the process's memory, the copy fails (`EFAULT`) and the process is
+  killed on its way back. A file's page that can't be read (`-EIO`) is a
+  `SIGBUS`;
 - `fork()`, `mmap()` and the others return `ENOMEM`: a page table, a
   map entry or a structure they need couldn't be had;
 - `kmalloc()` returns `NULL` (the slab allocator, the page-granular one);
@@ -363,6 +369,14 @@ the top table's physical address, a reference count, and the CPUs it's
 loaded on. Tables are reached through the direct map; a missing table is
 allocated when a page is mapped below it (`pte_get()`), and freed with
 the address space. `pmap_switch()` loads `CR3`.
+
+A **vm object**'s pages come from its **pager** (`struct vm_pager`,
+[`include/mm/vm.h`](../../kernel/include/mm/vm.h)), which is all `mm`
+knows of where they come from: `in` reads a page in, `hold` and `drop`
+say the object is used by a first mapping or by none, `write_fault` that
+a shared mapping is written, `sync` is `msync()`. The page cache's is the
+files' (`vnode_pager`, [`fs/vm_object.c`](../../kernel/fs/vm_object.c));
+the architecture has one for the signal return code.
 
 `arch_mm_page_fault()` turns the CPU's page fault into
 `mm_page_fault()`'s arguments: the address from `CR2`, and the error

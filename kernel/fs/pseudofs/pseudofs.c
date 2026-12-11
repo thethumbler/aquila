@@ -6,6 +6,7 @@
  */
 
 #include <core/system.h>
+#include <fs/pagecache.h>
 #include <core/time.h>
 
 #include <fs/pseudofs.h>

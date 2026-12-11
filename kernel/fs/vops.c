@@ -6,6 +6,7 @@
 
 #include <core/system.h>
 #include <fs/vfs.h>
+#include <fs/pagecache.h>
 
 /**
  * Makes a node in a directory. On success the new vnode has a reference
@@ -204,10 +205,10 @@ int vfs_vget(struct vnode *super, ino_t ino, struct vnode **ref)
  */
 int vfs_map(struct vm_space *vm_space, struct vm_entry *vm_entry)
 {
-    if (!vm_entry || !vm_entry->vm_object || vm_entry->vm_object->type != VMOBJ_FILE)
+    if (!vm_entry)
         return -EINVAL;
 
-    struct vnode *vnode = (struct vnode *) vm_entry->vm_object->p;
+    struct vnode *vnode = vnode_of_object(vm_entry->vm_object);
 
     if (!vnode || !vnode->fs)
         return -EINVAL;

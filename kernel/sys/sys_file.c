@@ -9,6 +9,7 @@
  */
 
 #include "syscalls.h"
+#include <fs/pagecache.h>
 
 /**
  * Sets up the `uio` to look up `path` from the directory that `dirfd`

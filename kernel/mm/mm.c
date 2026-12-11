@@ -64,9 +64,47 @@ size_t mm_page_ref(paddr_t paddr)
     return TRACKED(paddr) ? PAGE(paddr).ref : 0;
 }
 
-/* how many pages of the page cache to take back at a time, when there is
- * no page of memory left */
+/* how many pages to take back at a time, when there is no page of memory
+ * left */
 #define RECLAIM_BATCH   32
+
+/* who gives memory back (the page cache), asked in the order they came */
+#define SHRINKERS_MAX   4
+
+static size_t (*shrinkers[SHRINKERS_MAX])(size_t want);
+static int shrinkers_nr;
+
+/**
+ * Registers a function that gives memory back when there is none left:
+ * memory that is only borrowed, like the files' pages of the page cache,
+ * that can be read in again.
+ *
+ * @param reclaim  frees up to `want` pages (`mm_page_dealloc()`), and
+ *                 returns how many it freed
+ * @return 0, or `-ENOSPC` if there are too many
+ */
+int mm_shrinker_register(size_t (*reclaim)(size_t want))
+{
+    if (shrinkers_nr == SHRINKERS_MAX)
+        return -ENOSPC;
+
+    shrinkers[shrinkers_nr++] = reclaim;
+    return 0;
+}
+
+/** Asks the shrinkers for memory, until one gives some. Returns how many
+ * pages were freed. */
+static size_t reclaim(void)
+{
+    for (int i = 0; i < shrinkers_nr; ++i) {
+        size_t freed = shrinkers[i](RECLAIM_BATCH);
+
+        if (freed)
+            return freed;
+    }
+
+    return 0;
+}
 
 /** Takes a free page from the buddy allocator: above 16 MiB, or below
  * once there's none left there (nothing needs memory an ISA device can
@@ -82,9 +120,9 @@ static paddr_t page_take(void)
 }
 
 /**
- * Allocates a free page of physical memory. When none is left, the page
- * cache gives some back first (`vm_cache_reclaim()`): the files' pages
- * that nothing maps are memory that is only borrowed.
+ * Allocates a free page of physical memory. When none is left, what is
+ * only borrowed gives some back first (`mm_shrinker_register()`): the
+ * page cache's, the files' pages that nothing maps.
  *
  * Running out of memory is an error that the caller handles like any
  * other, not a panic: a process's page fault kills it, a system call
@@ -98,7 +136,7 @@ struct vm_page *mm_page_alloc(void)
 {
     paddr_t paddr = page_take();
 
-    if (paddr == (paddr_t) -1 && vm_cache_reclaim(RECLAIM_BATCH))
+    if (paddr == (paddr_t) -1 && reclaim())
         paddr = page_take();
 
     if (paddr == (paddr_t) -1)

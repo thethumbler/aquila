@@ -11,6 +11,7 @@
 #include <core/time.h>
 #include <ds/bitmap.h>
 #include <fs/vcache.h>
+#include <fs/pagecache.h>
 
 /**
  * Frees the blocks of the tree at `block` (a data block at depth 0, or an

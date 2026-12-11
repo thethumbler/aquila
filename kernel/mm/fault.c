@@ -22,7 +22,6 @@
 #include <mm/vm.h>
 
 #include <sys/sched.h>
-#include <sys/signal.h>
 
 /** What a page fault is about, passed to each of the steps below. */
 struct pf {
@@ -253,8 +252,10 @@ static inline int pf_object_page(struct pf *pf, struct vm_page *vm_page)
         uint32_t perm = vm_entry->flags & VM_PERM;
 
         if (pf->flags & PF_WRITE) {
-            vm_cache_dirty_throttle();
-            vm_cache_page_dirty(vm_entry->vm_object, vm_page);
+            struct vm_pager *pager = vm_entry->vm_object->pager;
+
+            if (pager && pager->write_fault)
+                pager->write_fault(vm_entry->vm_object, vm_page);
         } else {
             perm &= ~(VM_UW | VM_KW);
         }
@@ -417,16 +418,18 @@ static inline int pf_zero(struct pf *pf)
  * If the address isn't mapped, or the mapping doesn't allow the access,
  * the fault can't be resolved, and the architecture decides what follows:
  * a `SIGSEGV`, a failed copy (`EFAULT`) for a system call, or a panic for
- * the kernel's own access. If there's no memory to resolve it, the
- * process is also killed (`SIGKILL`): it couldn't go on.
+ * the kernel's own access. A fault that fails for another reason says
+ * so, and the architecture decides what that means (`signal_page_fault()`:
+ * a process that is out of memory couldn't go on, and is killed).
  *
  * @param vaddr  the address that faulted
  * @param flags  the kind of access (`PF_READ`, `PF_WRITE`, `PF_EXEC`, and
  *               `PF_PRESENT` if a page was mapped there)
  * @return 0 if the fault is resolved (the page is mapped now), or
- *         `-EACCES` if the mapping doesn't allow the access, or `-EFAULT`
- *         if it can't be resolved otherwise (no mapping there): a
- *         `SIGSEGV`'s `SEGV_ACCERR` and `SEGV_MAPERR`
+ *         `-EACCES` if the mapping doesn't allow the access, `-EFAULT`
+ *         if there's no mapping there (a `SIGSEGV`'s `SEGV_ACCERR` and
+ *         `SEGV_MAPERR`), or why a page couldn't be had: `-ENOMEM`, or
+ *         `-EIO` if a file's page couldn't be read
  */
 int mm_page_fault(vaddr_t vaddr, int flags)
 {
@@ -485,16 +488,14 @@ done:
     if (ret > 0)
         return 0;
 
-    if (ret < 0)
+    if (ret < 0) {
         printk("[%d:%d] %s: page fault at %p not resolved: error %d\n",
                curproc->pid, curthread->tid, curproc->name, (void *) vaddr, -ret);
 
-    /* out of memory: the process can't go on (the access would only fault
-     * again), so it's killed; if the fault came from a system call's copy
-     * from or to its memory, the copy fails (EFAULT), and the process is
-     * killed on its way back to user mode */
-    if (ret == -ENOMEM)
-        signal_proc_send(curproc, SIGKILL);
+        /* why, for the architecture to decide what follows (`-ENOMEM`,
+         * `-EIO`) */
+        return ret;
+    }
 
 sigsegv:
     return -EFAULT;

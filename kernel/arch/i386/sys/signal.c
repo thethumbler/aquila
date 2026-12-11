@@ -155,6 +155,7 @@ static int sigcode_in(struct vm_object *vm_object, size_t off, struct vm_page **
 }
 
 static struct vm_pager sigcode_pager = {
+    .name = "sigcode",
     .in = sigcode_in,
 };
 

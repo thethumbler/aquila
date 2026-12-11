@@ -1,7 +1,8 @@
 /** \file
- * Vm objects: what a mapping's pages come from, such as a file. A file's
- * object is its vnode's, and keeps the file's pages that have been read in
- * (the page cache).
+ * Vm objects: what a mapping's pages come from, such as a file. An object
+ * keeps the pages that have been read in; its pager supplies them (and is
+ * all `mm` knows of where they come from: a file's object is its vnode's,
+ * and its pager is the page cache's, fs/vm_object.c).
  */
 
 #include <core/system.h>
@@ -12,34 +13,48 @@
 #include <mm/vm.h>
 #include <ds/queue.h>
 #include <ds/hashmap.h>
-#include <fs/vfs.h>
 
 MALLOC_DEFINE(M_VM_OBJECT, "vm-object", "virtual memory object");
 
 /**
- * Adds a reference to a vm object: one more mapping of it. A file's object
- * holds its vnode while it's mapped, because the pages are read from it,
- * and the program file it runs may be removed meanwhile.
+ * Adds a reference to a vm object: one more mapping of it. The first one
+ * tells the pager (`hold`): a file's object holds its vnode while it's
+ * mapped, because the pages are read from it, and the program file it
+ * runs may be removed meanwhile.
  *
  * @param vm_object  the object
  */
 void vm_object_incref(struct vm_object *vm_object)
 {
-    if (!vm_object->ref++ && vm_object->type == VMOBJ_FILE)
-        ((struct vnode *) vm_object->p)->ref++;
+    if (!vm_object->ref++ && vm_object->pager && vm_object->pager->hold)
+        vm_object->pager->hold(vm_object);
 }
 
 /**
- * Drops a reference to a vm object: one mapping of it less. A file's
- * object lets go of its vnode with the last one. Its pages stay, cached
- * with the vnode, until the vnode is freed (`vnode_pages_free()`).
+ * Drops a reference to a vm object: one mapping of it less. The last one
+ * tells the pager (`drop`): a file's object lets go of its vnode. Its
+ * pages stay, cached with the vnode, until the vnode is freed.
  *
  * @param vm_object  the object
  */
 void vm_object_decref(struct vm_object *vm_object)
 {
-    if (!--vm_object->ref && vm_object->type == VMOBJ_FILE)
-        vfs_close((struct vnode *) vm_object->p);
+    if (!--vm_object->ref && vm_object->pager && vm_object->pager->drop)
+        vm_object->pager->drop(vm_object);
+}
+
+/**
+ * Writes an object's dirty pages out, for `msync()`.
+ *
+ * @param vm_object  the object
+ * @return 0 (also if its pager has nothing to write), or a negative errno
+ */
+int vm_object_sync(struct vm_object *vm_object)
+{
+    if (!vm_object->pager || !vm_object->pager->sync)
+        return 0;
+
+    return vm_object->pager->sync(vm_object);
 }
 
 /**
@@ -101,7 +116,7 @@ void vm_object_page_unmap(struct vm_object *vm_object, struct vm_page *vm_page)
 /**
  * Makes a page of a vm object read only in the page tables that map it,
  * once it is written back to its file: the next write to it, through any
- * mapping, faults, and makes it dirty again (`vm_cache_page_dirty()`).
+ * mapping, faults, and makes it dirty again (the pager's `write_fault`).
  *
  * @param vm_object  the object
  * @param vm_page    its page

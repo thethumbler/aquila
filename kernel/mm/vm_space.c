@@ -342,9 +342,8 @@ int vm_space_msync(struct vm_space *vm_space, vaddr_t start, vaddr_t end)
         if (!vm_entry->size || eva <= start || vm_entry->base >= end)
             continue;
 
-        if ((vm_entry->flags & VM_SHARED) && vm_object && vm_object->type == VMOBJ_FILE &&
-            !vm_entry->paddr) {
-            int e = vm_cache_flush((struct vnode *) vm_object->p);
+        if ((vm_entry->flags & VM_SHARED) && vm_object && !vm_entry->paddr) {
+            int e = vm_object_sync(vm_object);
 
             if (e && !err)
                 err = e;

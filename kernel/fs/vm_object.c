@@ -9,7 +9,7 @@
  * The pages stay as long as there is memory for them. Every cached page
  * is on one list, the page used least recently first; when no page of
  * memory is left, `mm_page_alloc()` takes back the oldest ones
- * (`vm_cache_reclaim()`). A page that is mapped is taken out of the page
+ * (`vm_cache_reclaim()`, which `mm` asks as a shrinker). A page that is mapped is taken out of the page
  * tables of the processes that map it first: the file's vm object knows
  * its mappings (`vm_object_page_unmap()`).
  *
@@ -28,6 +28,8 @@
 #include <core/arch.h>
 #include <fs/vfs.h>
 #include <fs/iobuf.h>
+#include <fs/pagecache.h>
+#include <core/module.h>
 #include <mm/vm.h>
 #include <mm/pmap.h>
 #include <dev/blkcache.h>
@@ -72,6 +74,29 @@ static int vm_page_eq(void *_a, void *_b)
     return a->off == *b;
 }
 
+/** A file's object is held by its mappings: its vnode stays. */
+static void vnode_hold(struct vm_object *vm_object)
+{
+    ((struct vnode *) vm_object->p)->ref++;
+}
+
+/** The last mapping of a file's object is gone: the vnode is let go of. */
+static void vnode_drop(struct vm_object *vm_object)
+{
+    vfs_close((struct vnode *) vm_object->p);
+}
+
+/**
+ * Returns the vnode that an object is the pages of.
+ *
+ * @param vm_object  the object, or NULL
+ * @return the vnode, or NULL if the object isn't a file's (or is NULL)
+ */
+struct vnode *vnode_of_object(struct vm_object *vm_object)
+{
+    return vm_object && vm_object->pager == &vnode_pager ? vm_object->p : NULL;
+}
+
 /**
  * Gets a vnode's vm object, making it the first time.
  *
@@ -90,7 +115,6 @@ struct vm_object *vm_object_vnode(struct vnode *vnode)
         vm_object = kmalloc(sizeof(struct vm_object), &M_VM_OBJECT, M_ZERO);
         if (!vm_object) return NULL;
 
-        vm_object->type  = VMOBJ_FILE;
         vm_object->pages = hashmap_new(0, vm_page_eq);
 
         if (!vm_object->pages) {
@@ -310,7 +334,7 @@ ssize_t vm_cache_read(struct vnode *vnode, off_t off, struct iobuf *io)
  * @param want  how many pages to free
  * @return how many were freed
  */
-size_t vm_cache_reclaim(size_t want)
+static size_t vm_cache_reclaim(size_t want)
 {
     size_t freed = 0;
 
@@ -418,12 +442,12 @@ void vnode_pages_update(struct vnode *vnode, off_t start, off_t end)
 
 /**
  * Marks a file's page dirty: written to through a shared mapping, to be
- * written back to the file. The page fault handler calls it.
+ * written back to the file (`vnode_write_fault()` calls it).
  *
  * @param vm_object  the file's vm object
  * @param vm_page    the page
  */
-void vm_cache_page_dirty(struct vm_object *vm_object, struct vm_page *vm_page)
+static void vm_cache_page_dirty(struct vm_object *vm_object, struct vm_page *vm_page)
 {
     if (vm_page->dirty)
         return;
@@ -442,10 +466,10 @@ void vm_cache_page_dirty(struct vm_object *vm_object, struct vm_page *vm_page)
  * many pages are dirty: an eighth of the memory. The pages are written
  * back first: they can't be taken back for their memory while they are
  * dirty, and the flusher, every second, may not be in time. The page
- * fault handler calls it before a page is made dirty (it may sleep: the
- * fault may already, to read a page in).
+ * fault handler's `write_fault` calls it before a page is made dirty (it
+ * may sleep: the fault may already, to read a page in).
  */
-void vm_cache_dirty_throttle(void)
+static void vm_cache_dirty_throttle(void)
 {
     extern size_t k_total_mem;
 
@@ -667,7 +691,34 @@ void vnode_pages_free(struct vnode *vnode)
     vnode->vm_object = NULL;
 }
 
+/** A shared mapping of a file is written to: the page is made dirty, once
+ * there aren't too many of them (the pager's `write_fault`). */
+static void vnode_write_fault(struct vm_object *vm_object, struct vm_page *vm_page)
+{
+    vm_cache_dirty_throttle();
+    vm_cache_page_dirty(vm_object, vm_page);
+}
+
+/** `msync()` on a mapping of a file: its dirty pages are written back (the
+ * pager's `sync`). */
+static int vnode_sync(struct vm_object *vm_object)
+{
+    return vm_cache_flush(vnode_of_object(vm_object));
+}
+
 static struct vm_pager vnode_pager = {
-    .in = vnode_page_in,
-    .out = NULL,
+    .name        = "file",
+    .in          = vnode_page_in,
+    .hold        = vnode_hold,
+    .drop        = vnode_drop,
+    .write_fault = vnode_write_fault,
+    .sync        = vnode_sync,
 };
+
+/** Has `mm` ask the page cache for memory when it has none left. */
+static int pagecache_init(void)
+{
+    return mm_shrinker_register(vm_cache_reclaim);
+}
+
+MODULE_INIT(pagecache, pagecache_init, NULL)

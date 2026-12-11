@@ -9,6 +9,7 @@
 
 
 #include <core/system.h>
+#include <fs/pagecache.h>
 #include <core/panic.h>
 #include <core/arch.h>
 

@@ -382,6 +382,43 @@ void signal_force(struct thread *thread, int signal, int code, uintptr_t addr)
 }
 
 /**
+ * Says what follows a page fault that `mm_page_fault()` couldn't resolve,
+ * which the architecture calls it with:
+ *
+ * - `-ENOMEM`: the process can't go on (the access would only fault
+ *   again), so it is killed (`SIGKILL`);
+ * - `-EIO`, a file's page that couldn't be read: `SIGBUS`, for a fault
+ *   from user mode;
+ * - `-EACCES`: `SIGSEGV` with `SEGV_ACCERR`, an address whose mapping
+ *   doesn't allow the access; any other error is `SEGV_MAPERR`, an
+ *   address with no mapping.
+ *
+ * A fault from the kernel (`user` is 0) is a system call's copy from or to
+ * the process's memory, which fails (`EFAULT`): only the kill is the
+ * same, when the process is on its way back to user mode.
+ *
+ * @param thread  the thread that faulted
+ * @param err     what `mm_page_fault()` returned
+ * @param addr    the address
+ * @param user    whether the fault came from user mode
+ */
+void signal_page_fault(struct thread *thread, int err, uintptr_t addr, int user)
+{
+    if (err == -ENOMEM) {
+        signal_proc_send(thread->owner, SIGKILL);
+        return;
+    }
+
+    if (!user)
+        return;
+
+    if (err == -EIO)
+        signal_force(thread, SIGBUS, BUS_OBJERR, addr);
+    else
+        signal_force(thread, SIGSEGV, err == -EACCES ? SEGV_ACCERR : SEGV_MAPERR, addr);
+}
+
+/**
  * Ends the current process because of a signal. It doesn't return.
  *
  * @param sig  the signal, which its parent's `wait()` reports

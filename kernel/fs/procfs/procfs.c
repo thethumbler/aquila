@@ -24,6 +24,7 @@
 #include <fs/devfs.h>
 #include <fs/posix.h>
 #include <fs/vcache.h>
+#include <fs/pagecache.h>
 
 #include <sys/proc.h>
 #include <sys/sched.h>
@@ -435,10 +436,7 @@ static ssize_t procfs_proc_maps(int pid, off_t off, size_t size, void *buf)
         if (vm_entry == proc->heap_vm)
             desc = "[heap]";
 
-        struct vnode *vnode = NULL;
-
-        if (vm_entry->vm_object && vm_entry->vm_object->type == VMOBJ_FILE)
-            vnode = (struct vnode *) vm_entry->vm_object->p;
+        struct vnode *vnode = vnode_of_object(vm_entry->vm_object);
 
         sz += snprintf(maps_buf + sz, sizeof(maps_buf) - sz,
                 "%x-%x %s %x %x %x %s\n",
@@ -483,13 +481,11 @@ static ssize_t procfs_proc_vmstats(int pid, off_t off, size_t size, void *buf)
         perm[2] = vm_entry->flags & VM_UX? 'x' : '-';
         perm[3] = vm_entry->flags & VM_SHARED? 's' : 'p';
 
+        /* what supplies its pages: "file", or the architecture's signal
+         * return code's */
         const char *type = "";
-        if (vm_entry->vm_object) {
-            switch (vm_entry->vm_object->type) {
-                case VMOBJ_FILE: type = "file"; break;
-                case VMOBJ_ZERO: type = "anon"; break;
-            }
-        }
+        if (vm_entry->vm_object && vm_entry->vm_object->pager)
+            type = vm_entry->vm_object->pager->name;
 
         sz += snprintf(vmstats_buf + sz, sizeof(vmstats_buf) - sz,
                 "%p-%p %s %p %p %s\n",
