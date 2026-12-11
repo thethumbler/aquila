@@ -13,17 +13,14 @@
 
 #include <core/system.h>
 #include <ds/queue.h>
-#include <sys/waitq.h>
 
 #include <core/string.h>
 #include <console/earlycon.h>
 #include <ds/ringbuf.h>
 
-/* The kernel's message buffer, and the readers of /dev/kmsg waiting for
- * messages. */
+/* The kernel's message buffer, which /dev/kmsg reads. */
 #define KMSG_SIZE   8192
 struct ringbuf *kmsg = RINGBUF_NEW(KMSG_SIZE);
-struct waitq *kmsg_wait = &(struct waitq){0};
 
 static int use_earlycon = 1;
 

@@ -10,6 +10,7 @@
 #include <core/system.h>
 #include <core/arch.h>
 #include <mm/mm.h>
+#include <mm/vm.h>
 #include <net/netbuf.h>
 
 /* The free netbufs, and how many there are. Once more than NETBUF_KEEP

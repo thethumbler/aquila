@@ -11,6 +11,11 @@ typedef long int  off_t;
 
 typedef long int  ssize_t;
 
+/* Physical and virtual addresses: as wide as a pointer on every architecture
+ * (the kernel has no PAE). */
+typedef uintptr_t paddr_t;
+typedef uintptr_t vaddr_t;
+
 typedef uintptr_t vino_t;    /* a vnode's number; big enough to hold a pointer */
 typedef uint32_t  mode_t;
 typedef uint8_t   mask_t;

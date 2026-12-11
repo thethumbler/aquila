@@ -33,6 +33,8 @@
  *      [3] - ACPI Specification, 5.2.12 (MADT)
  */
 
+#include <aquila/errno.h>
+#include <aquila/errno.h>
 #include <core/system.h>
 #include <core/arch.h>
 #include <core/kargs.h>

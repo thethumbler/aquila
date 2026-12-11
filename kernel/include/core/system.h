@@ -56,7 +56,7 @@
 #endif
 
 #include <core/printk.h>
-#include <mm/kvmem.h>
+#include <core/kmalloc.h>
 
 #include <config.h>
 #include <core/types.h>

@@ -1,7 +1,8 @@
-#ifndef _MM_KVMEM_H
-#define _MM_KVMEM_H
+#ifndef _CORE_KMALLOC_H
+#define _CORE_KMALLOC_H
 
-/* The kernel's memory allocator (mm/kvmem.c). Objects of up to SLAB_MAX
+/* The kernel's memory allocator: this is what the kernel's layers use (the
+ * core's own containers too), and mm/kvmem.c is what implements it. Objects of up to SLAB_MAX
  * bytes come from slabs (mm/slab.c), in sizes that are powers of two from
  * SLAB_MIN. */
 #define SLAB_MIN        16
@@ -41,4 +42,4 @@ MALLOC_DECLARE(M_HASHMAP_NODE);
 void *kmalloc(size_t size, struct malloc_type *type, int flags);
 void kfree(void *);
 
-#endif /* ! _MM_KVMEM_H */
+#endif /* ! _CORE_KMALLOC_H */

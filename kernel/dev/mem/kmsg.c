@@ -17,7 +17,10 @@
 
 struct dev kmsgdev;
 extern struct ringbuf *kmsg;
-extern struct waitq *kmsg_wait;
+
+/* the readers of /dev/kmsg waiting for messages */
+static struct waitq kmsg_wait_q;
+#define kmsg_wait (&kmsg_wait_q)
 
 /** Reads the kernel's messages from `offset` on, a piece at a time
  * through a small buffer. */

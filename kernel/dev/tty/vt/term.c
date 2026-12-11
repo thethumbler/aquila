@@ -13,7 +13,7 @@
 
 #include <core/system.h>
 #include <core/string.h>
-#include <mm/kvmem.h>
+#include <core/kmalloc.h>
 #include <dev/vt.h>
 
 MALLOC_DEFINE(M_VT_SCREEN, "vt-screen", "virtual terminal screen");

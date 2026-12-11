@@ -1,7 +1,3 @@
-kernel/core/printk.c sys/waitq.h
-kernel/include/core/arch.h dev/irq.h
-kernel/include/core/arch.h sys/proc.h
-kernel/include/core/system.h mm/kvmem.h
 kernel/include/sys/proc.h dev/dev.h
 kernel/mm/fault.c sys/sched.h
 kernel/mm/mm.c sys/sched.h

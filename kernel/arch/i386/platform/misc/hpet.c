@@ -12,6 +12,7 @@
  *            Intel, 1.0a
  */
 
+#include <aquila/errno.h>
 #include <core/system.h>
 #include <core/arch.h>
 #include <cpu/sdt.h>

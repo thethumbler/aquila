@@ -21,7 +21,7 @@
 
 #include <mm/mm.h>
 #include <mm/vm.h>
-#include <mm/kvmem.h>
+#include <core/kmalloc.h>
 
 #include <platform/misc.h>
 

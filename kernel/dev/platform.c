@@ -6,6 +6,7 @@
  * driver looks up the devices it drives there by name.
  */
 
+#include <aquila/errno.h>
 #include <core/system.h>
 #include <core/string.h>
 #include <core/arch.h>

@@ -1,6 +1,7 @@
 #ifndef _NET_TCP_H
 #define _NET_TCP_H
 
+#include <sys/waitq.h>
 #include <core/system.h>
 #include <ds/hashmap.h>
 #include <ds/queue.h>

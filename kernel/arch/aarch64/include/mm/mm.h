@@ -36,9 +36,6 @@ extern char _VMA; /* the linker script's offset of the kernel's addresses */
 #define VMA(obj)  __VMA_TYPED(obj, +)
 #define LMA(obj)  __VMA_TYPED(obj, -)
 
-typedef uint64_t paddr_t;
-typedef uint64_t vaddr_t;
-
 /** Flushes every translation from this CPU's TLB. */
 static inline void tlb_flush(void)
 {

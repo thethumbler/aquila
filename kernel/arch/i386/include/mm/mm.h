@@ -78,14 +78,6 @@ static inline void tlb_flush(void)
     write_cr3(read_cr3());
 }
 
-#if ARCH_BITS==32
-typedef uint32_t paddr_t;
-typedef uint32_t vaddr_t;
-#else
-typedef uint64_t paddr_t;
-typedef uint64_t vaddr_t;
-#endif
-
 /**
  * Handles a page fault: turns the CPU's error code into the kernel's
  * `PF_*` flags, and calls `mm_page_fault()` (mm/i386.c, mm/x86_64.c).

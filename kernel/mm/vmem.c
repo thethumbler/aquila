@@ -2,6 +2,7 @@
  * vmem, an allocator of ranges of addresses (see `mm/vmem.h`).
  */
 
+#include <aquila/errno.h>
 #include <core/system.h>
 #include <core/panic.h>
 #include <core/string.h>

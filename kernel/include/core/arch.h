@@ -8,8 +8,12 @@
  */
 
 #include <core/types.h>
-#include <sys/proc.h>
-#include <dev/irq.h>
+
+/* what the generic kernel keeps for a process, a thread and an address space
+ * is its own: the architecture gets pointers */
+struct proc;
+struct thread;
+struct pmap;
 
 /* arch/ARCH/sys/proc.c */
 
@@ -204,7 +208,7 @@ void *arch_mmio_map(uintptr_t paddr, size_t size);
 /* Allocates an IRQ for a device's MSI, with its handler, and returns the
  * message the device must write (address, data). It is weak: an
  * architecture whose interrupt controller takes no MSI doesn't have it. */
-int arch_msi_alloc(irq_handler_t handler, void *arg, uint64_t *addr, uint32_t *data) __attribute__((weak));
+int arch_msi_alloc(void (*handler)(void *arg), void *arg, uint64_t *addr, uint32_t *data) __attribute__((weak));
 
 /** Restarts the machine. */
 void arch_reboot(void);
