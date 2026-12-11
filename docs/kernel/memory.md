@@ -179,7 +179,8 @@ gigabyte and reads one page of it uses one page of memory.
 
 When a process touches an address whose page isn't mapped, or writes to
 one that is read-only, the MMU faults and the architecture calls
-`mm_page_fault(address, flags)`, the flags saying whether it was a read,
+`mm_page_fault(vm_space, address, flags)` (with the current process's
+address space: mm knows of no process), the flags saying whether it was a read,
 a write or an execution, and whether a page was there. It finds the
 region with the address (none, or one that doesn't allow the access:
 `-EFAULT`, and the architecture turns that into `SIGSEGV` or a failed

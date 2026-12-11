@@ -42,6 +42,7 @@ int  mm_map(struct pmap *pmap, paddr_t paddr, vaddr_t vaddr, size_t size, int fl
 void mm_unmap_full(struct pmap *pmap, vaddr_t vaddr, size_t size);
 
 /* Handles a page fault in the current process. */
-int  mm_page_fault(vaddr_t vaddr, int flags);
+struct vm_space;
+int  mm_page_fault(struct vm_space *vm_space, vaddr_t vaddr, int flags);
 
 #endif /* !_MM_MM_H */

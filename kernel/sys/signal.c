@@ -404,6 +404,10 @@ void signal_force(struct thread *thread, int signal, int code, uintptr_t addr)
  */
 void signal_page_fault(struct thread *thread, int err, uintptr_t addr, int user)
 {
+    if (err == -ENOMEM || err == -EIO)
+        printk("[%d:%d] %s: page fault at %p not resolved: error %d\n",
+               thread->owner->pid, thread->tid, thread->owner->name, (void *) addr, -err);
+
     if (err == -ENOMEM) {
         signal_proc_send(thread->owner, SIGKILL);
         return;

@@ -15,6 +15,7 @@
  *            (Paging)
  */
 
+#include <sys/sched.h>
 #include <core/arch.h>
 #include <core/panic.h>
 #include <core/printk.h>
@@ -455,7 +456,7 @@ int arch_mm_page_fault(vaddr_t vaddr, int err)
     flags |= err & 0x04? PF_USER    : 0;
     flags |= err & 0x10? PF_EXEC    : 0;
 
-    return mm_page_fault(vaddr, flags);
+    return mm_page_fault(&curproc->vm_space, vaddr, flags);
 }
 
 /*

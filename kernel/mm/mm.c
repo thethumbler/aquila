@@ -19,7 +19,6 @@
 #include <mm/vm.h>
 #include <mm/buddy.h>
 
-#include <sys/sched.h>
 
 /* a page structure for every page of RAM, up to its end (mm_setup) */
 static struct vm_page *pages;

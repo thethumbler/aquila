@@ -21,7 +21,6 @@
 #include <mm/pmap.h>
 #include <mm/vm.h>
 
-#include <sys/sched.h>
 
 /** What a page fault is about, passed to each of the steps below. */
 struct pf {
@@ -412,8 +411,8 @@ static inline int pf_zero(struct pf *pf)
 }
 
 /**
- * Handles a page fault in the current process's address space. The
- * architecture calls it from its page fault handler.
+ * Handles a page fault in an address space: the current process's, which
+ * the architecture's page fault handler passes (mm knows of no process).
  *
  * If the address isn't mapped, or the mapping doesn't allow the access,
  * the fault can't be resolved, and the architecture decides what follows:
@@ -422,6 +421,7 @@ static inline int pf_zero(struct pf *pf)
  * so, and the architecture decides what that means (`signal_page_fault()`:
  * a process that is out of memory couldn't go on, and is killed).
  *
+ * @param vm_space  the address space that faulted
  * @param vaddr  the address that faulted
  * @param flags  the kind of access (`PF_READ`, `PF_WRITE`, `PF_EXEC`, and
  *               `PF_PRESENT` if a page was mapped there)
@@ -431,11 +431,10 @@ static inline int pf_zero(struct pf *pf)
  *         `SEGV_MAPERR`), or why a page couldn't be had: `-ENOMEM`, or
  *         `-EIO` if a file's page couldn't be read
  */
-int mm_page_fault(vaddr_t vaddr, int flags)
+int mm_page_fault(struct vm_space *vm_space, vaddr_t vaddr, int flags)
 {
     vaddr_t addr = PAGE_ALIGN(vaddr);
 
-    struct vm_space *vm_space = &curproc->vm_space;
     struct pmap *pmap = vm_space->pmap;
     struct vm_entry *vm_entry = NULL;
 
@@ -488,14 +487,9 @@ done:
     if (ret > 0)
         return 0;
 
-    if (ret < 0) {
-        printk("[%d:%d] %s: page fault at %p not resolved: error %d\n",
-               curproc->pid, curthread->tid, curproc->name, (void *) vaddr, -ret);
-
-        /* why, for the architecture to decide what follows (`-ENOMEM`,
-         * `-EIO`) */
+    /* why, for the architecture to decide what follows (`-ENOMEM`, `-EIO`) */
+    if (ret < 0)
         return ret;
-    }
 
 sigsegv:
     return -EFAULT;

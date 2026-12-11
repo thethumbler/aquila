@@ -87,7 +87,7 @@ static void abort(struct aarch64_regs *r, int ec)
      * only: the kernel's own memory is all mapped) */
     int err = -EFAULT;
 
-    if (far < USER_STACK && curthread && !(err = mm_page_fault(far, flags))) {
+    if (far < USER_STACK && curthread && !(err = mm_page_fault(&curproc->vm_space, far, flags))) {
         aarch64_return_to_user(r, 0);
         return;
     }

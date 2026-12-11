@@ -1,3 +1,1 @@
-kernel/mm/fault.c sys/sched.h
-kernel/mm/mm.c sys/sched.h
 kernel/sys/sys_net.c net/socket.h
