@@ -23,7 +23,7 @@
 #include <sys/sched.h>
 
 #include <fs/vfs.h>
-#include <dev/tty.h>
+#include <sys/jobctl.h>
 
 #include <ds/queue.h>
 #include <ds/bitmap.h>
@@ -467,8 +467,7 @@ void proc_kill(struct proc *proc)
     struct session *session = proc->pgrp->session;
 
     if (session->leader == proc) {
-        if (session->ctty)
-            tty_hangup(session->ctty);
+        session_ctty_release(session);
 
         session->leader = NULL;
     }
@@ -756,8 +755,7 @@ void pgrp_release(struct pgroup *pgrp)
 
     struct session *session = pgrp->session;
 
-    if (session->ctty && session->ctty->fg == pgrp)
-        session->ctty->fg = NULL;
+    session_fg_drop(session, pgrp);
 
     queue_node_remove(session->pgps, pgrp->session_node);
     kfree(pgrp->procs);
@@ -766,10 +764,7 @@ void pgrp_release(struct pgroup *pgrp)
     if (session->pgps->count)
         return;
 
-    if (session->ctty) {
-        session->ctty->session = NULL;
-        session->ctty->fg = NULL;
-    }
+    session_ctty_detach(session);
 
     kfree(session->pgps);
     kfree(session);

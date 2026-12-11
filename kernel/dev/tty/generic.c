@@ -20,7 +20,25 @@
 #include <dev/tty.h>
 #include <sys/uaccess.h>
 #include <sys/signal.h>
+#include <sys/jobctl.h>
 #include <aquila/fcntl.h>
+
+/* job control tells the terminal when it is, or stops being, a session's
+ * controlling terminal (sys/jobctl.h) */
+static void tty_ctty_attach(void *ctty, struct session *session)
+{
+    ((struct tty *) ctty)->session = session;
+}
+
+static void tty_ctty_detach(void *ctty)
+{
+    ((struct tty *) ctty)->session = NULL;
+}
+
+static const struct ctty_ops tty_ctty_ops = {
+    .attach = tty_ctty_attach,
+    .detach = tty_ctty_detach,
+};
 
 MALLOC_DEFINE(M_TTY, "tty", "tty structure");
 MALLOC_DEFINE(M_TTY_COOK, "tty-cook", "tty cooking buffer");
@@ -90,8 +108,8 @@ static int tty_signal(struct tty *tty, char c)
 
     /* the signal is only queued: this runs from the driver, maybe in an
      * interrupt */
-    if (tty->fg)
-        signal_pgrp_send(tty->fg, sig);
+    if (tty->session)
+        session_fg_signal(tty->session, sig);
 
     return 1;
 }
@@ -244,36 +262,16 @@ int tty_can_read(struct tty *tty, size_t buffered)
 
 /**
  * Stops a background process that reads the terminal, writes it or
- * changes it: if the current process is of the terminal's session but
- * not of its foreground group, its group gets the signal and stops until
- * it is continued in the foreground. Writes are only stopped with
- * `TOSTOP`, which the callers check.
+ * changes it (the rule is job control's, `session_background()`).
  *
  * @param tty  the terminal
  * @param sig  `SIGTTIN` for a read, `SIGTTOU` for a write or a change
- * @return 0 if the process may go on; `-ERESTARTSYS` once the signal is
- *         sent (the call returns, the group stops on its way out, and the
- *         call is made again once it is continued); or `-EIO` for a read
- *         with `SIGTTIN` ignored or blocked, or from an orphaned group
+ * @return 0 if the process may go on, or what `session_background()`
+ *         says: `-ERESTARTSYS` or `-EIO`
  */
 int tty_background(struct tty *tty, int sig)
 {
-    struct proc *proc = curproc;
-
-    if (tty->session && proc->pgrp->session == tty->session &&
-        tty->fg && proc->pgrp != tty->fg) {
-        if ((curthread->sigmask & (1UL << sig)) || proc->sigaction[sig].sa_handler == SIG_IGN)
-            return sig == SIGTTIN ? -EIO : 0;
-
-        /* an orphaned group isn't stopped: no one would continue it */
-        if (pgrp_orphaned(proc->pgrp, NULL))
-            return -EIO;
-
-        signal_pgrp_send(proc->pgrp, sig);
-        return -ERESTARTSYS;
-    }
-
-    return 0;
+    return session_background(tty->session, sig);
 }
 
 /** Sends `n` bytes to the device. Returns whether it took all of them. */
@@ -499,42 +497,31 @@ int tty_ioctl(struct tty *tty, int request, void *argp)
             if (!tty->session)
                 return -ENOTTY;
 
-            return copyout(argp, &tty->session->sid, sizeof(pid_t));
+            pid_t sid = session_sid(tty->session);
+            return copyout(argp, &sid, sizeof(sid));
         case TIOCGPGRP: {
             /* without a foreground group, a value that is no process
              * group, as POSIX says */
-            pid_t pgid = tty->fg ? tty->fg->pgid : 0x7fffffff;
+            pid_t pgid = tty->session ? session_fg_get(tty->session) : 0;
+            if (!pgid)
+                pgid = 0x7fffffff;
             return copyout(argp, &pgid, sizeof(pgid));
         }
         case TIOCSPGRP: {
             /* only on the caller's controlling terminal, and to a group of
              * its session */
             pid_t pgid;
-            struct session *session = curproc->pgrp->session;
-            struct pgroup *pgrp = NULL;
 
             if (copyin(&pgid, argp, sizeof(pgid)))
                 return -EFAULT;
 
-            if (session->ctty != tty)
+            if (session_ctty(curproc) != tty)
                 return -ENOTTY;
 
             if ((err = tty_background(tty, SIGTTOU)))
                 return err;
 
-            queue_for (node, session->pgps) {
-                struct pgroup *pg = node->value;
-                if (pg->pgid == pgid) {
-                    pgrp = pg;
-                    break;
-                }
-            }
-
-            if (!pgrp)
-                return -EPERM;
-
-            tty->fg = pgrp;
-            break;
+            return session_fg_set(tty->session, pgid);
         }
         case TIOCGWINSZ:
             return copyout(argp, &tty->ws, sizeof(struct winsize));
@@ -550,15 +537,10 @@ int tty_ioctl(struct tty *tty, int request, void *argp)
         case TIOCSCTTY: {
             /* a session leader without a controlling terminal takes one
              * that no other session has */
-            struct session *session = curproc->pgrp->session;
-
-            if (session->leader != curproc || session->ctty || tty->session)
+            if (tty->session)
                 return -EPERM;
 
-            session->ctty = tty;
-            tty->session  = session;
-            tty->fg       = curproc->pgrp;
-            break;
+            return session_ctty_acquire(curproc, tty, &tty_ctty_ops);
         }
         default:
             /* a request that terminals don't have, as POSIX and Linux
@@ -645,39 +627,27 @@ int tty_new(struct proc *proc, size_t buf_size, ttyio master,
  */
 void tty_open(struct tty *tty, struct file *file)
 {
-    struct session *session = curproc->pgrp->session;
     int console = file->vnode && file->vnode->rdev == DEV(5, 1);
 
-    if ((file->flags & O_NOCTTY) || console || session->leader != curproc ||
-        session->ctty || tty->session)
+    if ((file->flags & O_NOCTTY) || console || tty->session)
         return;
 
-    session->ctty = tty;
-    tty->session  = session;
-    tty->fg       = curproc->pgrp;
+    /* not a session leader, or one that has a terminal: it stays as is */
+    session_ctty_acquire(curproc, tty, &tty_ctty_ops);
 }
 
 /**
- * Hangs up a controlling terminal, when its session ends (its leader
- * exited) or the terminal goes away: its foreground group gets `SIGHUP`
- * (and `SIGCONT`, in case it was stopped), and the terminal belongs to no
- * session anymore.
+ * Hangs up a controlling terminal, when the terminal goes away: its
+ * session's foreground group gets `SIGHUP` (and `SIGCONT`, in case it
+ * was stopped), and the terminal belongs to no session anymore. (When
+ * the session ends first, job control hangs it up.)
  *
  * @param tty  the terminal
  */
 void tty_hangup(struct tty *tty)
 {
-    if (!tty->session)
-        return;
-
-    if (tty->fg) {
-        signal_pgrp_send(tty->fg, SIGHUP);
-        signal_pgrp_send(tty->fg, SIGCONT);
-    }
-
-    tty->session->ctty = NULL;
-    tty->session = NULL;
-    tty->fg = NULL;
+    if (tty->session)
+        session_ctty_release(tty->session);
 }
 
 /**

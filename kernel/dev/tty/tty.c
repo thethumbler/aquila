@@ -13,6 +13,7 @@
 #include <dev/ttydev.h>
 #include <fs/posix.h>
 #include <sys/sched.h>
+#include <sys/jobctl.h>
 #include <dev/tty.h>
 #include <dev/vt.h>
 #include <fs/vfs.h>
@@ -44,7 +45,7 @@ struct dev *sttydev_mux(struct devid *dd)
  * terminal. */
 static int ctty_open(struct file *file)
 {
-    struct tty *tty = curproc->pgrp->session->ctty;
+    struct tty *tty = session_ctty(curproc);
     struct vnode *vnode = file->vnode;
 
     if (!tty || !tty->vnode)

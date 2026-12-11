@@ -67,7 +67,14 @@ on a terminal:
   hangs up.
 
 `struct pgroup` and `struct session` hold them; `session_new()` and
-`proc_setpgid()` move processes between them. A group is freed with its
+`proc_setpgid()` move processes between them. The session also holds the
+link to its controlling terminal and its foreground group, and the process
+layer is what changes them ([`sys/jobctl.h`](../../kernel/include/sys/jobctl.h)):
+the terminal's driver (`dev/tty/`) gives it an opaque handle and a
+`struct ctty_ops` (`attach`, `detach`), and asks through
+`session_ctty_acquire()`, `session_ctty_release()`, `session_fg_set()`,
+`session_fg_signal()` and `session_background()`. It never looks inside a
+session or a group, and `sys/` doesn't include the terminal's header. A group is freed with its
 last process, a session with its last group (`pgrp_release()`). A group
 is *orphaned* when none of its members has a parent in another group of
 the same session (`pgrp_orphaned()`): no shell is left to continue it. A

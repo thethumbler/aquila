@@ -56,11 +56,9 @@ struct tty {
     /** the terminal's device */
     struct dev *dev;
 
-    /** the session it is the controlling terminal of, or NULL */
+    /** the session it is the controlling terminal of, or NULL (job
+     *  control sets it, sys/jobctl.h: the terminal doesn't look inside) */
     struct session *session;
-
-    /** the foreground process group, or NULL */
-    struct pgroup *fg;
 
     /** the device's vnode, which /dev/tty opens in its place */
     struct vnode *vnode;

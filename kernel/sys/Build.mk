@@ -1,4 +1,5 @@
 obj-y += proc.o
+obj-y += jobctl.o
 obj-y += thread.o
 obj-y += waitq.o
 obj-y += sched.o

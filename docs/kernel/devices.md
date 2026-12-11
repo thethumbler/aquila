@@ -232,14 +232,21 @@ the keyboard's signals and may read (see
   and reads the foreground group with `TIOCGPGRP`.
 - A process of a background group that reads its terminal gets
   `SIGTTIN`; one that writes, with `TOSTOP` set, or changes the
-  terminal's settings, gets `SIGTTOU` (`tty_background()`). Its group
+  terminal's settings, gets `SIGTTOU` (`tty_background()`, which asks job
+  control: `session_background()`). Its group
   stops, and the call is made again once the shell continues it in the
   foreground. With the signal ignored or blocked, a read fails with
   `EIO` and a write goes on; a group with no parent in the session
   (*orphaned*) isn't stopped, since nobody would continue it.
 - When the session leader exits or the terminal goes away, the
   foreground group gets `SIGHUP` and `SIGCONT`, and the terminal belongs
-  to no session (`tty_hangup()`).
+  to no session (`session_ctty_release()`; `tty_hangup()` for a terminal
+  that goes away first).
+
+The session, its groups and their link to a terminal belong to the
+process layer (`sys/jobctl.h`): the terminal keeps only the session it
+was told it belongs to (`struct ctty_ops`, `attach` and `detach`), and
+the foreground group is the session's, not the terminal's.
 
 ### Pseudo-terminals
 

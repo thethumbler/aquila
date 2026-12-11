@@ -15,7 +15,7 @@ struct session;
 #include <sys/signal.h>
 #include <dev/dev.h>
 
-struct tty;
+struct ctty_ops;
 
 /*
  * Processes, their process groups and sessions (sys/proc.c). See
@@ -33,8 +33,14 @@ struct session {
     /** its leader, the process that made it */
     struct proc *leader;
 
-    /** its controlling terminal, or NULL */
-    struct tty *ctty;
+    /** its controlling terminal's handle (what its driver gave
+     *  `session_ctty_acquire()`), or NULL, and how to tell it */
+    void *ctty;
+    const struct ctty_ops *ctty_ops;
+
+    /** its foreground process group: the one that may read the terminal
+     *  (sys/jobctl.c) */
+    struct pgroup *fg;
 
     /** its node on the list of sessions */
     struct qnode *qnode;

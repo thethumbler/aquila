@@ -24,7 +24,6 @@ kernel/mm/vm_object.c fs/vfs.h
 kernel/net/inet/socket.c dev/random.h
 kernel/net/inet/tcp_socket.c dev/random.h
 kernel/sys/fork.c net/socket.h
-kernel/sys/proc.c dev/tty.h
 kernel/sys/reboot.c dev/dev.h
 kernel/sys/sched.c dev/random.h
 kernel/sys/syscalls.h dev/random.h
