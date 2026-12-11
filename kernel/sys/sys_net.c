@@ -5,7 +5,7 @@
  * arguments in and the results out.
  */
 
-#include <net/socket.h>
+#include <fs/socket.h>
 #include "syscalls.h"
 
 /**
@@ -585,5 +585,5 @@ long sys_shutdown(int fd, int how)
         return -EBADF;
     }
 
-    return socket_shutdown_dir(file, how);
+    return socket_shutdown(file, how);
 }

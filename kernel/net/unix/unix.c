@@ -17,7 +17,8 @@
 #include <sys/caller.h>
 #include <fs/vfs.h>
 #include <ds/ringbuf.h>
-#include <net/socket.h>
+#include <fs/socket.h>
+#include <core/module.h>
 #include <sys/uaccess.h>
 #include <unix.h>
 
@@ -66,7 +67,7 @@ static void unix_conn_wakeup(struct un_conn *conn)
  * @param protocol  0
  * @return 0, `-EPROTONOSUPPORT`, or `-ENOMEM`
  */
-int socket_unix_create(struct file *file, int domain, int type, int protocol)
+static int socket_unix_create(struct file *file, int domain, int type, int protocol)
 {
     /* streams only: refusing other types is better than making a stream
      * socket where a datagram socket was asked for */
@@ -100,7 +101,7 @@ int socket_unix_create(struct file *file, int domain, int type, int protocol)
  * @param protocol  0
  * @return 0, `-EPROTONOSUPPORT`, or `-ENOMEM`
  */
-int socket_unix_pair(struct file *a, struct file *b, int type, int protocol)
+static int socket_unix_pair(struct file *a, struct file *b, int type, int protocol)
 {
     if (type != SOCK_STREAM || protocol)
         return -EPROTONOSUPPORT;
@@ -698,7 +699,7 @@ static void unix_conn_shut(struct file *file, int how)
 }
 
 /** Handles `shutdown()`, which only applies to a connection. */
-static int socket_unix_shut(struct file *file, int how)
+static int socket_unix_shutdown(struct file *file, int how)
 {
     if (!file || !file->socket)
         return -EINVAL;
@@ -713,7 +714,7 @@ static int socket_unix_shut(struct file *file, int how)
 /** Frees a socket when its last descriptor is closed. A connection's side
  * is shut down, and the connection is freed once both sides are gone. A
  * listener refuses the requests that wait, and is unbound. */
-static int socket_unix_shutdown(struct file *file, int how)
+static int socket_unix_close(struct file *file, int how)
 {
     if (!file || !file->socket)
         return -EINVAL;
@@ -796,8 +797,21 @@ static struct sock_ops socket_unix_ops = {
     .can_read  = socket_unix_can_read,
     .can_write = socket_unix_can_write,
     .wait_queue = socket_unix_wait_queue,
-    .shutdown  = socket_unix_shutdown,
-    .shut      = socket_unix_shut,
+    .close  = socket_unix_close,
+    .shutdown      = socket_unix_shutdown,
     .getname   = socket_unix_getname,
     .ioctl     = socket_unix_ioctl,
 };
+
+static const struct socket_domain unix_domain = {
+    .domain = AF_UNIX,
+    .create = socket_unix_create,
+    .pair   = socket_unix_pair,
+};
+
+static int unix_init(void)
+{
+    return socket_domain_register(&unix_domain);
+}
+
+MODULE_INIT(unix, unix_init, NULL)

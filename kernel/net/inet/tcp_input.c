@@ -354,7 +354,7 @@ static void ooo_insert(struct tcp_pcb *pcb, struct netbuf *nb, struct seg *s, in
 /** Drops the segments that still wait, once the FIN is in: nothing follows
  * the FIN, so they are only copies of what came before it, cut
  * differently. (They aren't data no one read, which
- * `socket_tcp_shutdown()` deals with.) */
+ * `socket_tcp_close()` deals with.) */
 static void ooo_purge(struct tcp_pcb *pcb)
 {
     while (pcb->ooo) {

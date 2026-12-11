@@ -1,5 +1,5 @@
-#ifndef _NET_SOCKET_H
-#define _NET_SOCKET_H
+#ifndef _FS_SOCKET_H
+#define _FS_SOCKET_H
 
 #include <core/system.h>
 #include <fs/vfs.h>
@@ -8,8 +8,11 @@
 #include <aquila/socket.h>
 
 /*
- * Sockets (net/socket.c): what every kind of socket provides, and the
- * operations that the system calls use, whatever the socket's domain.
+ * Sockets (fs/socket.c): a socket is an open file, so what every kind of
+ * socket provides, and the operations that the system calls use whatever
+ * the socket's domain, are the file layer's. A domain (net/unix, net/inet)
+ * registers itself with `socket_domain_register()`; the VFS and the system
+ * calls know no domain.
  */
 
 /** A socket. */
@@ -59,12 +62,25 @@ struct sock_ops {
      * waits on it too */
     struct waitq *(*wait_queue)(struct file *socket, int write);
 
-    /* the last descriptor was closed */
-    int (*shutdown) (struct file *socket, int how);
+    /* the last descriptor was closed: the socket is released */
+    int (*close) (struct file *socket, int how);
 
     /* shutdown(): no more reading or writing (SHUT_*); it stays open */
-    int (*shut) (struct file *socket, int how);
+    int (*shutdown) (struct file *socket, int how);
 };
+
+/** A domain of sockets (`AF_UNIX`, `AF_INET`), as it registers itself. */
+struct socket_domain {
+    int domain;
+
+    /* socket(): makes the open file a socket of this domain */
+    int (*create)(struct file *file, int domain, int type, int protocol);
+
+    /* socketpair(): two connected sockets; NULL if the domain has none */
+    int (*pair)(struct file *a, struct file *b, int type, int protocol);
+};
+
+int socket_domain_register(const struct socket_domain *domain);
 
 /* Makes an open file a socket: what it is open on, and the operations on
  * it (net/socket.c). */
@@ -86,15 +102,7 @@ int socket_ioctl(struct file *file, int request, void *argp);
 int socket_can_read(struct file *file, size_t len);
 int socket_can_write(struct file *file, size_t len);
 struct waitq *socket_wait_queue(struct file *file, int write);
+int socket_close(struct file *file, int how);
 int socket_shutdown(struct file *file, int how);
-int socket_shutdown_dir(struct file *file, int how);
 
-/* AF_UNIX */
-int socket_unix_create(struct file *file, int domain, int type, int protocol);
-int socket_unix_pair(struct file *a, struct file *b, int type, int protocol);
-
-/* AF_INET */
-int socket_inet_create(struct file *file, int domain, int type, int protocol);
-int socket_tcp_create(struct file *file, int domain, int type, int protocol);
-
-#endif /* ! _NET_SOCKET_H */
+#endif /* ! _FS_SOCKET_H */

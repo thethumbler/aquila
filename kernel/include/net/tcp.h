@@ -159,4 +159,9 @@ void tcp_closed(struct tcp_pcb *pcb);
 void tcp_time_wait(struct tcp_pcb *pcb);
 void tcp_wakeup(struct tcp_pcb *pcb);
 
+/* Makes an open file a TCP socket (net/inet/tcp_socket.c), for the Internet
+ * domain's `socket()`. */
+struct file;
+int  socket_tcp_create(struct file *file, int domain, int type, int protocol);
+
 #endif /* ! _NET_TCP_H */

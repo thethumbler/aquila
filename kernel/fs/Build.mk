@@ -1,6 +1,7 @@
 obj-y  += attr.o
 obj-y  += close.o
 obj-y  += flock.o
+obj-y  += socket.o
 obj-y  += iobuf.o
 obj-y  += file.o
 obj-y  += fops.o

@@ -24,7 +24,7 @@
 #include <net/byteorder.h>
 #include <net/inet.h>
 #include <net/netif.h>
-#include <net/socket.h>
+#include <fs/socket.h>
 #include <net/tcp.h>
 #include <sys/waitq.h>
 #include <sys/caller.h>
@@ -1068,7 +1068,7 @@ static void send_fin(struct tcp_pcb *pcb)
 
 /** Shuts down reading (readers see the end), writing (the FIN is sent), or
  * both, for `shutdown()`. */
-static int socket_tcp_shut(struct file *file, int how)
+static int socket_tcp_shutdown(struct file *file, int how)
 {
     struct tcp_pcb *pcb = file->socket->p;
 
@@ -1090,7 +1090,7 @@ static int socket_tcp_shut(struct file *file, int how)
 /** Detaches the connection when the socket's last descriptor is closed:
  * the connection is closed, and freed once it is done. A listener resets
  * the connections not accepted yet. */
-static int socket_tcp_shutdown(struct file *file, int how)
+static int socket_tcp_close(struct file *file, int how)
 {
     struct tcp_pcb *pcb = file->socket->p;
 
@@ -1157,6 +1157,6 @@ static struct sock_ops socket_tcp_ops = {
     .getsockopt = socket_tcp_getsockopt,
     .setsockopt = socket_tcp_setsockopt,
     .ioctl      = socket_tcp_ioctl,
-    .shut       = socket_tcp_shut,
-    .shutdown   = socket_tcp_shutdown,
+    .shutdown       = socket_tcp_shutdown,
+    .close   = socket_tcp_close,
 };

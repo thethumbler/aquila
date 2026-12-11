@@ -32,16 +32,20 @@ and used through a file descriptor, so `read()`, `write()`, `poll()` and
 | `AF_INET`  | `SOCK_DGRAM`  | UDP: datagrams, delivered at most once, in any order   |
 | `AF_INET`  | `SOCK_DGRAM`, `IPPROTO_ICMP` | ping: ICMP echo requests and their replies, without being root |
 
-The socket layer ([`net/socket.c`](../../kernel/net/socket.c),
-[`include/net/socket.h`](../../kernel/include/net/socket.h)) is a table
-of functions: a socket has a `struct sock_ops` (`bind`, `connect`,
-`listen`, `accept`, `send`, `recv`, `getname`, `getsockopt`,
-`setsockopt`, `ioctl`, `can_read`, `can_write`, `wait_queue`, `shut`,
-`shutdown`), and the system calls call the socket's. `socket_create()`
-picks the table by domain and type. A file that is a socket has a `socket` (and no vnode) and
-`socket_fops` as its `fops` (`socket_file_init()` makes one, whatever the
-domain); `read()` on it is `recv()`, `write()` is `send()`
-([`net/socket.c`](../../kernel/net/socket.c)).
+The socket layer ([`fs/socket.c`](../../kernel/fs/socket.c),
+[`include/fs/socket.h`](../../kernel/include/fs/socket.h)) is the file
+layer's, since a socket is an open file, and it is a table of functions: a
+socket has a `struct sock_ops` (`bind`, `connect`, `listen`, `accept`,
+`send`, `recv`, `getname`, `getsockopt`, `setsockopt`, `ioctl`,
+`can_read`, `can_write`, `wait_queue`, `shutdown` for `shutdown()`, and
+`close` for the last descriptor going), and the system calls call the
+socket's. A domain registers itself (`socket_domain_register()`, with a
+`create` and, for Unix sockets, a `pair`: `net/unix` and `net/inet` do it
+at boot), and `socket_create()` finds it by number, so neither the system
+calls nor the VFS know a domain. A file that is a socket has a `socket`
+(and no vnode) and `socket_fops` as its `fops` (`socket_file_init()` makes
+one, whatever the domain); `read()` on it is `recv()`, `write()` is
+`send()`.
 
 **Waiting.** A reader with nothing to read sleeps on its socket's wait
 queue until data comes, and so does `poll()` or `select()` on it: the
@@ -321,8 +325,8 @@ netbufs, which is simpler than giving netbufs to the card.
 
 | File                               | Layer  | What                                          |
 |------------------------------------|--------|-----------------------------------------------|
-| `kernel/include/net/socket.h`      | kernel | `struct socket`, `struct sock_ops`            |
-| `kernel/net/socket.c`              | kernel | the socket layer                              |
+| `kernel/include/fs/socket.h`       | kernel | `struct socket`, `struct sock_ops`, domains   |
+| `kernel/fs/socket.c`               | kernel | the socket layer                              |
 | `kernel/net/unix/unix.c`           | kernel | `AF_UNIX` sockets                             |
 | `kernel/net/netbuf.c`              | kernel | packets                                       |
 | `kernel/net/netif.c`               | kernel | interfaces, `lo`, the network's thread, `ip=` |

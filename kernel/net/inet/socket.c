@@ -19,7 +19,9 @@
 #include <fs/vfs.h>
 #include <net/byteorder.h>
 #include <net/inet.h>
-#include <net/socket.h>
+#include <fs/socket.h>
+#include <net/tcp.h>
+#include <core/module.h>
 #include <sys/waitq.h>
 #include <sys/caller.h>
 #include <sys/uaccess.h>
@@ -227,7 +229,7 @@ void inet_sock_error(struct inet_sock *sock, int err)
  * @param protocol  0, `IPPROTO_TCP`, `IPPROTO_UDP` or `IPPROTO_ICMP`
  * @return 0, `-EPROTONOSUPPORT`, or `-ENOMEM`
  */
-int socket_inet_create(struct file *file, int domain, int type, int protocol)
+static int socket_inet_create(struct file *file, int domain, int type, int protocol)
 {
     uint8_t proto;
 
@@ -696,7 +698,7 @@ static int socket_inet_ioctl(struct file *file, int request, void *argp)
 
 /** Shuts down reading: the readers wake up and see the end. Shutting down
  * writing does nothing for a datagram socket. */
-static int socket_inet_shut(struct file *file, int how)
+static int socket_inet_shutdown(struct file *file, int how)
 {
     struct inet_sock *sock = file->socket->p;
 
@@ -710,7 +712,7 @@ static int socket_inet_shut(struct file *file, int how)
 
 /** Frees the socket when its last descriptor is closed: it is unbound, and
  * its queued datagrams are freed. */
-static int socket_inet_shutdown(struct file *file, int how)
+static int socket_inet_close(struct file *file, int how)
 {
     struct inet_sock *sock = file->socket->p;
 
@@ -741,6 +743,18 @@ static struct sock_ops socket_inet_ops = {
     .getsockopt = socket_inet_getsockopt,
     .setsockopt = socket_inet_setsockopt,
     .ioctl      = socket_inet_ioctl,
-    .shut       = socket_inet_shut,
-    .shutdown   = socket_inet_shutdown,
+    .shutdown       = socket_inet_shutdown,
+    .close   = socket_inet_close,
 };
+
+static const struct socket_domain inet_domain = {
+    .domain = AF_INET,
+    .create = socket_inet_create,
+};
+
+static int inet_init(void)
+{
+    return socket_domain_register(&inet_domain);
+}
+
+MODULE_INIT(inet, inet_init, NULL)

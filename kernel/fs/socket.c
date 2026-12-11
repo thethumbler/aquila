@@ -6,16 +6,49 @@
  * through the open file like any other's. The system calls on sockets come
  * here, which checks that the file is one, then passes the call to its
  * domain's operations (`struct sock_ops`): Unix sockets
- * (`net/unix/unix.c`) or Internet ones (`net/inet/socket.c`).
+ * (`net/unix/unix.c`) or Internet ones (`net/inet/socket.c`), which
+ * register themselves (`socket_domain_register()`).
  */
 
 #include <core/system.h>
 #include <core/string.h>
 #include <ds/queue.h>
 #include <aquila/errno.h>
-#include <net/socket.h>
+#include <fs/socket.h>
 
 #include <aquila/fcntl.h>
+
+#define SOCKET_DOMAINS  4
+
+static const struct socket_domain *domains[SOCKET_DOMAINS];
+
+/**
+ * Registers a domain of sockets: `socket()` and `socketpair()` find it by
+ * its number.
+ *
+ * @param domain  the domain
+ * @return 0, or `-ENOSPC` if there are too many
+ */
+int socket_domain_register(const struct socket_domain *domain)
+{
+    for (int i = 0; i < SOCKET_DOMAINS; ++i) {
+        if (!domains[i]) {
+            domains[i] = domain;
+            return 0;
+        }
+    }
+
+    return -ENOSPC;
+}
+
+static const struct socket_domain *domain_find(int domain)
+{
+    for (int i = 0; i < SOCKET_DOMAINS; ++i)
+        if (domains[i] && domains[i]->domain == domain)
+            return domains[i];
+
+    return NULL;
+}
 
 /**
  * Makes a socket of a domain in an open file, for `socket()`.
@@ -28,18 +61,12 @@
  */
 int socket_create(struct file *file, int domain, int type, int protocol)
 {
-    int err;
+    const struct socket_domain *d = domain_find(domain);
 
-    switch (domain) {
-        case AF_UNIX:
-            err = socket_unix_create(file, domain, type, protocol);
-            break;
-        case AF_INET:
-            err = socket_inet_create(file, domain, type, protocol);
-            break;
-        default:
-            return -EAFNOSUPPORT;
-    }
+    if (!d || !d->create)
+        return -EAFNOSUPPORT;
+
+    int err = d->create(file, domain, type, protocol);
 
     /* a socket is open for reading and writing (F_GETFL says so, and
      * fdopen() checks it) */
@@ -63,17 +90,15 @@ int socket_create(struct file *file, int domain, int type, int protocol)
  */
 int socket_pair(struct file *a, struct file *b, int domain, int type, int protocol)
 {
-    int err;
+    const struct socket_domain *d = domain_find(domain);
 
-    switch (domain) {
-        case AF_UNIX:
-            err = socket_unix_pair(a, b, type, protocol);
-            break;
-        case AF_INET:
-            return -EOPNOTSUPP;
-        default:
-            return -EAFNOSUPPORT;
-    }
+    if (!d)
+        return -EAFNOSUPPORT;
+
+    if (!d->pair)
+        return -EOPNOTSUPP;
+
+    int err = d->pair(a, b, type, protocol);
 
     if (!err) {
         a->flags |= O_RDWR;
@@ -278,7 +303,7 @@ int socket_can_write(struct file *file, size_t len)
  * @return 0, `-EINVAL` for a bad `how`, `-ENOTSOCK`, `-EOPNOTSUPP`, or
  *         the protocol's error
  */
-int socket_shutdown_dir(struct file *file, int how)
+int socket_shutdown(struct file *file, int how)
 {
     if (!file->socket)
         return -ENOTSOCK;
@@ -286,10 +311,10 @@ int socket_shutdown_dir(struct file *file, int how)
     if (how & ~SHUT_RDWR || !how)
         return -EINVAL;
 
-    if (!file->socket->ops || !file->socket->ops->shut)
+    if (!file->socket->ops || !file->socket->ops->shutdown)
         return -EOPNOTSUPP;
 
-    return file->socket->ops->shut(file, how);
+    return file->socket->ops->shutdown(file, how);
 }
 
 /**
@@ -300,16 +325,16 @@ int socket_shutdown_dir(struct file *file, int how)
  * @param how   passed on to the protocol
  * @return 0, `-ENOTSOCK`, `-EOPNOTSUPP`, or the protocol's error
  */
-int socket_shutdown(struct file *file, int how)
+int socket_close(struct file *file, int how)
 {
     if (!file->socket)
         return -ENOTSOCK;
 
-    if (!file->socket->ops || !file->socket->ops->shutdown)
+    if (!file->socket->ops || !file->socket->ops->close)
         return -EOPNOTSUPP;
 
     /* the open file is closed (its last descriptor went) */
-    return file->socket->ops->shutdown(file, how);
+    return file->socket->ops->close(file, how);
 }
 
 /**
@@ -458,7 +483,7 @@ static ssize_t socket_file_write(struct file *file, struct iobuf *io)
 /** The open file's last reference went: the socket is released. */
 static int socket_file_close(struct file *file)
 {
-    return socket_shutdown(file, SHUT_RDWR);
+    return socket_close(file, SHUT_RDWR);
 }
 
 static const struct fops socket_fops = {
