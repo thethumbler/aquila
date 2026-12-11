@@ -111,7 +111,7 @@ MAKEFLAGS += --no-print-directory
 
 export
 
-.PHONY: all toolchain kernel userland contrib ports initrd iso live hdd hdd-kernel hdd-update run run-iso run-hdd min run-min debug test docs docs-serve clean distclean check-toolchain
+.PHONY: all toolchain kernel userland contrib ports initrd iso live hdd hdd-kernel hdd-update run run-iso run-hdd min run-min debug test check-layering docs docs-serve clean distclean check-toolchain
 
 all: kernel userland contrib initrd
 
@@ -296,6 +296,10 @@ docs:
 docs-serve: docs
 	@echo "  the docs on http://localhost:$(DOCS_PORT)/ (Ctrl-C stops)"
 	@python3 -m http.server --bind 127.0.0.1 --directory $(DOCS)/api $(DOCS_PORT)
+
+# The subsystems only include each other as mk/check-layering.sh allows.
+check-layering:
+	@$(SRCDIR)/mk/check-layering.sh
 
 clean:
 	@$(RM) -r $(BUILDDIR)/kernel $(BUILDDIR)/userland $(ROOTFS) $(BUILDDIR)/iso \

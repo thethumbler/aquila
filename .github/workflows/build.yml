@@ -11,6 +11,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Check the kernel's layering
+        run: mk/check-layering.sh
+
       - name: Install dependencies
         run: |
           sudo apt-get update
