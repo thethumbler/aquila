@@ -505,8 +505,7 @@ int socket_tcp_create(struct file *file, int domain, int type, int protocol)
     socket->ops      = &socket_tcp_ops;
     socket->p        = pcb;
 
-    file->flags |= FILE_SOCKET;
-    file->socket = socket;
+    socket_file_init(file, socket);
     return 0;
 }
 
@@ -601,8 +600,7 @@ static int socket_tcp_accept(struct file *file, struct file *conn, const struct 
     memcpy(socket, file->socket, sizeof(struct socket));
     socket->p   = child;
 
-    conn->socket = socket;
-    conn->flags  = FILE_SOCKET;
+    socket_file_init(conn, socket);
     conn->offset = 0;
 
     if (addr)

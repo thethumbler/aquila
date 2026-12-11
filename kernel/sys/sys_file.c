@@ -29,7 +29,7 @@ static int at_uio(int dirfd, const char *path, struct uio *uio)
 
     /* start from the directory itself (the call holds the file, so its
      * vnode stays) */
-    if ((file->flags & FILE_SOCKET) || !S_ISDIR(file->vnode->mode))
+    if (file->socket || !S_ISDIR(file->vnode->mode))
         return -ENOTDIR;
 
     uio->cwd = file->vnode;
@@ -115,7 +115,7 @@ long sys_fstat(int fildes, struct aquila_stat *buf)
     int ret = 0;
 
     /* a socket has no vnode: only its type is reported */
-    if (file->flags & FILE_SOCKET)
+    if (file->socket)
         st.st_mode = S_IFSOCK;
     else
         ret = vfs_stat(file->vnode, &st);
@@ -145,7 +145,7 @@ long sys_isatty(int fildes)
     }
 
     /* only character devices can be terminals */
-    if ((file->flags & FILE_SOCKET) || !S_ISCHR(file->vnode->mode)) {
+    if (file->socket || !S_ISCHR(file->vnode->mode)) {
         return -ENOTTY;
     }
 
@@ -229,7 +229,7 @@ long sys_lseek(int fildes, off_t offset, int whence)
         return -EBADF;
     }
 
-    if (file->flags & FILE_SOCKET) {
+    if (file->socket) {
         return -ESPIPE;
     }
 
@@ -386,9 +386,7 @@ static int do_openat(int dirfd, const char *upath, int oflags, mode_t mode)
 
     file->vnode = vnode;
 
-    /* FILE_SOCKET is the kernel's: a file opened with it would pass for a
-     * socket */
-    file->flags = oflags & ~(O_CLOEXEC | FILE_SOCKET);
+    file->flags = oflags & ~O_CLOEXEC;
 
     /* the creator may open the file, whatever permissions it gave it */
     if (!created && (ret = vfs_perms_check(file, &uio)))
@@ -621,7 +619,7 @@ long sys_write(int fd, void *buf, size_t nbytes)
  */
 static int file_at(struct file *file, off_t offset, struct file *tmp)
 {
-    if (file->flags & FILE_SOCKET)
+    if (file->socket)
         return -ESPIPE;
 
     *tmp = *file;
@@ -750,10 +748,6 @@ long sys_ioctl(int fd, int request, void *argp)
 
     /* argp is in user memory: the socket or the device copies what each
      * request reads and writes */
-    if (file->flags & FILE_SOCKET) {
-        return socket_ioctl(file, request, argp);
-    }
-
     int ret = vfs_file_ioctl(file, request, argp);
     return ret;
 }
@@ -776,7 +770,7 @@ long sys_readdir(int fd, struct dirent *dirent)
         return -EBADF;
     }
 
-    if (file->flags & FILE_SOCKET) {
+    if (file->socket) {
         return -ENOTDIR;
     }
 
@@ -1092,7 +1086,7 @@ long sys_fcntl(int fd, int cmd, uintptr_t arg)
             curproc->fds[fd].flags = arg & FD_CLOEXEC;
             return 0;
         case F_GETFL:
-            return file->flags & ~FILE_SOCKET;
+            return file->flags;
         case F_SETFL:
             /* the open file's flags: they affect every descriptor that
              * refers to it */
@@ -1330,7 +1324,7 @@ static struct vnode *fd_vnode(int fd, int *err)
 {
     struct file *file = fd_file(fd);
 
-    if (!file || (file->flags & FILE_SOCKET)) {
+    if (!file || file->socket) {
         *err = file ? -EINVAL : -EBADF;
         return NULL;
     }
@@ -1711,7 +1705,7 @@ long sys_fsync(int fd)
         return -EBADF;
     }
 
-    if ((file->flags & FILE_SOCKET) || !file->vnode ||
+    if (file->socket || !file->vnode ||
         !(S_ISREG(file->vnode->mode) || S_ISDIR(file->vnode->mode) || S_ISBLK(file->vnode->mode))) {
         return -EINVAL;
     }
@@ -1738,7 +1732,7 @@ long sys_fchdir(int fd)
 
     if (!file) {
         ret = -EBADF;
-    } else if (file->flags & FILE_SOCKET) {
+    } else if (file->socket) {
         ret = -ENOTDIR;
     } else {
         /* the directory the descriptor refers to, however it was reached */

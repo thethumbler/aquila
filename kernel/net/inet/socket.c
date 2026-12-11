@@ -266,8 +266,7 @@ int socket_inet_create(struct file *file, int domain, int type, int protocol)
     socket->ops      = &socket_inet_ops;
     socket->p        = sock;
 
-    file->flags |= FILE_SOCKET;
-    file->socket = socket;
+    socket_file_init(file, socket);
     return 0;
 }
 

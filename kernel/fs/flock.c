@@ -7,7 +7,6 @@
 
 #include <core/system.h>
 #include <fs/vfs.h>
-#include <net/socket.h>
 #include <sys/sched.h>
 #include <ds/queue.h>
 
@@ -71,7 +70,8 @@ int vfs_file_flock(struct file *file, int op)
     if (type != LOCK_SH && type != LOCK_EX && type != LOCK_UN)
         return -EINVAL;
 
-    if (file->flags & FILE_SOCKET)
+    /* a socket has no vnode to lock */
+    if (!file->vnode)
         return -EINVAL;
 
     struct file_lock *lock = file->lock;

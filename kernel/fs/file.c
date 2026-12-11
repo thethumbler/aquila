@@ -67,7 +67,7 @@ int file_put(struct file *file)
 
     /* a file that was set up only halfway (its open failed) has
      * nothing to close */
-    int err = file->vnode ? vfs_file_close(file) : 0;
+    int err = file->fops ? vfs_file_close(file) : 0;
 
     kfree(file);
     return err;

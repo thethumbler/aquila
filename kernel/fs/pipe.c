@@ -220,6 +220,7 @@ int pipefs_pipe(struct file *read, struct file *write)
         return -ENOMEM;
     }
 
+    read->fops = write->fops = &pipefs.fops;
     write->flags = O_WRONLY;
     return 0;
 }
@@ -290,6 +291,7 @@ int pipefs_fifo_open(struct file *file)
 
     vfs_close(fifo);
     file->vnode = end;
+    file->fops = &pipefs.fops;
     return 0;
 
 e_nomem:

@@ -13,7 +13,6 @@
 #include <aquila/fcntl.h>
 #include <aquila/errno.h>
 #include <dev/dev.h>
-#include <net/socket.h>
 
 MALLOC_DEFINE(M_VNODE, "vnode", "vnode structure");
 MALLOC_DEFINE(M_FS_LIST, "fs-list", "filesystems list");

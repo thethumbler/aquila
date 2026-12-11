@@ -1,7 +1,5 @@
 kernel/core/printk.c sys/waitq.h
-kernel/fs/flock.c net/socket.h
 kernel/fs/fops.c dev/dev.h
-kernel/fs/fops.c net/socket.h
 kernel/fs/initramfs/initramfs.c dev/ramdev.h
 kernel/fs/ioctl.c dev/dev.h
 kernel/fs/mount.c dev/dev.h
@@ -9,7 +7,6 @@ kernel/fs/posix/read.c dev/dev.h
 kernel/fs/read.c dev/dev.h
 kernel/fs/trunc.c dev/dev.h
 kernel/fs/vfs.c dev/dev.h
-kernel/fs/vfs.c net/socket.h
 kernel/fs/vm_object.c dev/blkcache.h
 kernel/fs/write.c dev/dev.h
 kernel/include/core/arch.h dev/irq.h
@@ -23,7 +20,6 @@ kernel/mm/mm.c sys/sched.h
 kernel/mm/vm_object.c fs/vfs.h
 kernel/net/inet/socket.c dev/random.h
 kernel/net/inet/tcp_socket.c dev/random.h
-kernel/sys/fork.c net/socket.h
 kernel/sys/reboot.c dev/dev.h
 kernel/sys/sched.c dev/random.h
 kernel/sys/syscalls.h dev/random.h

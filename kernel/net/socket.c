@@ -1,9 +1,11 @@
 /** \file
  * Sockets: what every domain's sockets share.
  *
- * A socket is an open file with `FILE_SOCKET` set. The system calls on
- * sockets come here, which checks that the file is one, then passes the
- * call to its domain's operations (`struct sock_ops`): Unix sockets
+ * A socket is an open file with a `socket` (and no vnode), whose `fops` are
+ * `socket_fops`: reading, writing, `ioctl()`, polling and closing it go
+ * through the open file like any other's. The system calls on sockets come
+ * here, which checks that the file is one, then passes the call to its
+ * domain's operations (`struct sock_ops`): Unix sockets
  * (`net/unix/unix.c`) or Internet ones (`net/inet/socket.c`).
  */
 
@@ -92,7 +94,7 @@ int socket_pair(struct file *a, struct file *b, int domain, int type, int protoc
  */
 int socket_accept(struct file *file, struct file *conn, const struct sockaddr *addr, socklen_t *len)
 {
-    if (!(file->flags & FILE_SOCKET))
+    if (!file->socket)
         return -ENOTSOCK;
 
     if (!file->socket->ops || !file->socket->ops->accept)
@@ -116,7 +118,7 @@ int socket_accept(struct file *file, struct file *conn, const struct sockaddr *a
  */
 int socket_bind(struct file *file, const struct sockaddr *addr, socklen_t len)
 {
-    if (!(file->flags & FILE_SOCKET))
+    if (!file->socket)
         return -ENOTSOCK;
 
     if (!file->socket->ops || !file->socket->ops->bind)
@@ -135,7 +137,7 @@ int socket_bind(struct file *file, const struct sockaddr *addr, socklen_t len)
  */
 int socket_connect(struct file *file, const struct sockaddr *addr, socklen_t len)
 {
-    if (!(file->flags & FILE_SOCKET))
+    if (!file->socket)
         return -ENOTSOCK;
 
     if (!file->socket->ops || !file->socket->ops->connect)
@@ -153,7 +155,7 @@ int socket_connect(struct file *file, const struct sockaddr *addr, socklen_t len
  */
 int socket_listen(struct file *file, int backlog)
 {
-    if (!(file->flags & FILE_SOCKET))
+    if (!file->socket)
         return -ENOTSOCK;
 
     if (!file->socket->ops || !file->socket->ops->listen)
@@ -177,7 +179,7 @@ ssize_t socket_send(struct file *file, struct iobuf *io, int flags, const struct
     if (!file)
         return -EINVAL;
 
-    if (!(file->flags & FILE_SOCKET))
+    if (!file->socket)
         return -ENOTSOCK;
 
     if (!(file->socket))
@@ -202,7 +204,7 @@ ssize_t socket_send(struct file *file, struct iobuf *io, int flags, const struct
  */
 ssize_t socket_recv(struct file *file, struct iobuf *io, int flags, struct sockaddr *from, socklen_t *fromlen)
 {
-    if (!(file->flags & FILE_SOCKET))
+    if (!file->socket)
         return -ENOTSOCK;
 
     if (!file->socket->ops || !file->socket->ops->recv)
@@ -222,7 +224,7 @@ ssize_t socket_recv(struct file *file, struct iobuf *io, int flags, struct socka
  */
 int socket_can_read(struct file *file, size_t len)
 {
-    if (!(file->flags & FILE_SOCKET))
+    if (!file->socket)
         return -ENOTSOCK;
 
     if (!file->socket->ops || !file->socket->ops->can_read)
@@ -258,7 +260,7 @@ struct waitq *socket_wait_queue(struct file *file, int write)
  */
 int socket_can_write(struct file *file, size_t len)
 {
-    if (!(file->flags & FILE_SOCKET))
+    if (!file->socket)
         return -ENOTSOCK;
 
     if (!file->socket->ops || !file->socket->ops->can_write)
@@ -278,7 +280,7 @@ int socket_can_write(struct file *file, size_t len)
  */
 int socket_shutdown_dir(struct file *file, int how)
 {
-    if (!(file->flags & FILE_SOCKET))
+    if (!file->socket)
         return -ENOTSOCK;
 
     if (how & ~SHUT_RDWR || !how)
@@ -300,7 +302,7 @@ int socket_shutdown_dir(struct file *file, int how)
  */
 int socket_shutdown(struct file *file, int how)
 {
-    if (!(file->flags & FILE_SOCKET))
+    if (!file->socket)
         return -ENOTSOCK;
 
     if (!file->socket->ops || !file->socket->ops->shutdown)
@@ -322,7 +324,7 @@ int socket_shutdown(struct file *file, int how)
  */
 int socket_getname(struct file *file, struct sockaddr *addr, socklen_t *len, int peer)
 {
-    if (!(file->flags & FILE_SOCKET))
+    if (!file->socket)
         return -ENOTSOCK;
 
     if (!file->socket->ops || !file->socket->ops->getname)
@@ -358,7 +360,7 @@ static int sockopt_int(void *val, socklen_t *len, int v)
  */
 int socket_getsockopt(struct file *file, int level, int name, void *val, socklen_t *len)
 {
-    if (!(file->flags & FILE_SOCKET))
+    if (!file->socket)
         return -ENOTSOCK;
 
     struct sock_ops *ops = file->socket->ops;
@@ -394,7 +396,7 @@ int socket_getsockopt(struct file *file, int level, int name, void *val, socklen
  */
 int socket_setsockopt(struct file *file, int level, int name, const void *val, socklen_t len)
 {
-    if (!(file->flags & FILE_SOCKET))
+    if (!file->socket)
         return -ENOTSOCK;
 
     struct sock_ops *ops = file->socket->ops;
@@ -432,11 +434,53 @@ int socket_setsockopt(struct file *file, int level, int name, const void *val, s
  */
 int socket_ioctl(struct file *file, int request, void *argp)
 {
-    if (!(file->flags & FILE_SOCKET))
+    if (!file->socket)
         return -ENOTSOCK;
 
     if (!file->socket->ops || !file->socket->ops->ioctl)
         return -ENOTTY;
 
     return file->socket->ops->ioctl(file, request, argp);
+}
+
+/* the open file's operations, for a socket */
+
+static ssize_t socket_file_read(struct file *file, struct iobuf *io)
+{
+    return socket_recv(file, io, 0, NULL, NULL);
+}
+
+static ssize_t socket_file_write(struct file *file, struct iobuf *io)
+{
+    return socket_send(file, io, 0, NULL, 0);
+}
+
+/** The open file's last reference went: the socket is released. */
+static int socket_file_close(struct file *file)
+{
+    return socket_shutdown(file, SHUT_RDWR);
+}
+
+static const struct fops socket_fops = {
+    .read       = socket_file_read,
+    .write      = socket_file_write,
+    .close      = socket_file_close,
+    .ioctl      = socket_ioctl,
+    .can_read   = socket_can_read,
+    .can_write  = socket_can_write,
+    .wait_queue = socket_wait_queue,
+};
+
+/**
+ * Makes an open file a socket: it is open on the socket (not on a vnode),
+ * and the sockets' operations operate on it. Every domain's sockets are
+ * made so, when they are created or accepted.
+ *
+ * @param file    the open file
+ * @param socket  the socket
+ */
+void socket_file_init(struct file *file, struct socket *socket)
+{
+    file->socket = socket;
+    file->fops = &socket_fops;
 }

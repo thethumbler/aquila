@@ -84,8 +84,7 @@ int socket_unix_create(struct file *file, int domain, int type, int protocol)
     socket->ops      = &socket_unix_ops;
     socket->p        = NULL;
 
-    file->flags     |= FILE_SOCKET;
-    file->socket     = socket;
+    socket_file_init(file, socket);
     return 0;
 }
 
@@ -135,12 +134,10 @@ int socket_unix_pair(struct file *a, struct file *b, int type, int protocol)
     *sb = *sa;
 
     /* offset 0 marks the server side, 1 the client side */
-    a->flags  |= FILE_SOCKET;
-    a->socket  = sa;
+    socket_file_init(a, sa);
     a->offset  = 0;
 
-    b->flags  |= FILE_SOCKET;
-    b->socket  = sb;
+    socket_file_init(b, sb);
     b->offset  = 1;
 
     return 0;
@@ -191,8 +188,7 @@ static int socket_unix_accept(struct file *file, struct file *conn, const struct
     conn_socket->p      = request;
 
     /* the connection's server side: offset 0 marks it */
-    conn->socket = conn_socket;
-    conn->flags  = FILE_SOCKET;
+    socket_file_init(conn, conn_socket);
     conn->offset = 0;
 
     /* the rings, one each way */

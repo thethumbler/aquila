@@ -82,12 +82,15 @@ struct dev {
 };
 ```
 
-When the VFS opens or reads a device node, it calls `kdev_file_open()`,
-`kdev_read()` and so on with the node's `struct devid` (type, major,
-minor); `kdev` finds the driver and calls its function. A missing
-function is `ENXIO`, except `lseek`, which is `ESPIPE` (terminals and
-other streams can't seek), and `close`, which only drops the vnode's
-reference (`posix_file_close()`).
+When the VFS opens a device node, it calls `kdev_file_open()` with the
+node's `struct devid` (type, major, minor); `kdev` finds the driver, and
+the driver's `fops` become the open file's (`file->fops`), so reading,
+writing and closing it call the driver's functions directly. The
+vnode-level calls (`kdev_read()` and so on, for a device node read as a
+vnode: a block device under a filesystem) find the driver by the same
+`devid`. A function the driver doesn't have fails as any open file's
+does (`ENOSYS`; `lseek` is `ESPIPE`), and a missing `close` only drops
+the vnode's reference (`posix_file_close()`).
 
 One major number can hold several drivers: a `mux` function picks the
 driver for a minor. Major 1 is `/dev/null`, `/dev/zero`, `/dev/random`

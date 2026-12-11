@@ -1,6 +1,12 @@
 /** \file
- * The operations on open files: each goes to the socket layer, the
- * device's driver, or the vnode's filesystem (its `fops`).
+ * The operations on open files: each goes to the open file's `fops`, which
+ * its opener chose: its filesystem's, its device's (`kdev_file_open()`),
+ * a pipe's or a socket's. What is left here is what every kind shares:
+ * checks that are about the file's mode, and what a missing operation
+ * answers.
+ *
+ * A missing operation fails with `-ENOSYS`, except `lseek` (`-ESPIPE`: it
+ * is a stream) and `trunc` (`-EINVAL`: it has no length to change).
  */
 
 #include <core/system.h>
@@ -8,12 +14,11 @@
 #include <fs/posix.h>
 #include <fs/pipe.h>
 #include <dev/dev.h>
-#include <net/socket.h>
 #include <aquila/fcntl.h>
 
 /**
- * Opens a file whose vnode is set: a device's driver, a FIFO's pipe, or
- * the filesystem opens it.
+ * Opens a file whose vnode is set, and chooses what operates on it: its
+ * device's driver, a FIFO's pipe, or its filesystem.
  *
  * @param file  the file, its vnode and flags set
  * @return 0, `-EISDIR` to write to a directory, `-ENOSYS`, or the open's
@@ -31,14 +36,16 @@ int vfs_file_open(struct file *file)
     if (ISDEV(file->vnode))
         return kdev_file_open(&VNODE_DEV(file->vnode), file);
 
-    /* a FIFO's open file becomes an end of its pipe */
+    /* a FIFO's open file becomes an end of its pipe (and has its fops) */
     if (S_ISFIFO(file->vnode->mode))
         return pipefs_fifo_open(file);
 
-    if (!file->vnode->fs->fops.open)
+    file->fops = &file->vnode->fs->fops;
+
+    if (!file->fops->open)
         return -ENOSYS;
 
-    return file->vnode->fs->fops.open(file);
+    return file->fops->open(file);
 }
 
 /**
@@ -51,26 +58,17 @@ int vfs_file_open(struct file *file)
  */
 ssize_t vfs_file_read(struct file *file, struct iobuf *io)
 {
-    if (file && file->flags & FILE_SOCKET)
-        return socket_recv(file, io, 0, NULL, NULL);
-
-    if (!file || !file->vnode)
+    if (!file || !file->fops)
         return -EINVAL;
 
     /* directories are read with readdir */
-    if (S_ISDIR(file->vnode->mode))
+    if (file->vnode && S_ISDIR(file->vnode->mode))
         return -EISDIR;
 
-    if (ISDEV(file->vnode))
-        return kdev_file_read(&VNODE_DEV(file->vnode), file, io);
-
-    if (!file->vnode->fs)
-        return -EINVAL;
-
-    if (!file->vnode->fs->fops.read)
+    if (!file->fops->read)
         return -ENOSYS;
 
-    return file->vnode->fs->fops.read(file, io);
+    return file->fops->read(file, io);
 }
 
 /**
@@ -82,26 +80,18 @@ ssize_t vfs_file_read(struct file *file, struct iobuf *io)
  */
 ssize_t vfs_file_write(struct file *file, struct iobuf *io)
 {
-    if (file && file->flags & FILE_SOCKET)
-        return socket_send(file, io, 0, NULL, 0);
-
-    if (!file || !file->vnode)
+    if (!file || !file->fops)
         return -EINVAL;
 
-    if (ISDEV(file->vnode))
-        return kdev_file_write(&VNODE_DEV(file->vnode), file, io);
-
-    if (!file->vnode->fs)
-        return -EINVAL;
-
-    if (!file->vnode->fs->fops.write)
+    if (!file->fops->write)
         return -ENOSYS;
 
-    return file->vnode->fs->fops.write(file, io);
+    return file->fops->write(file, io);
 }
 
 /**
- * Passes an `ioctl()` request to an open file's device or filesystem.
+ * Passes an `ioctl()` request to an open file's device, filesystem or
+ * socket.
  *
  * @param file     the open file
  * @param request  the request
@@ -110,19 +100,13 @@ ssize_t vfs_file_write(struct file *file, struct iobuf *io)
  */
 int vfs_file_ioctl(struct file *file, int request, void *argp)
 {
-    if (!file || !file->vnode)
+    if (!file || !file->fops)
         return -EINVAL;
 
-    if (ISDEV(file->vnode))
-        return kdev_file_ioctl(&VNODE_DEV(file->vnode), file, request, argp);
-
-    if (!file->vnode->fs)
-        return -EINVAL;
-
-    if (!file->vnode->fs->fops.ioctl)
+    if (!file->fops->ioctl)
         return -ENOSYS;
 
-    return file->vnode->fs->fops.ioctl(file, request, argp);
+    return file->fops->ioctl(file, request, argp);
 }
 
 /**
@@ -135,20 +119,14 @@ int vfs_file_ioctl(struct file *file, int request, void *argp)
  */
 off_t vfs_file_lseek(struct file *file, off_t offset, int whence)
 {
-    if (!file || !file->vnode)
+    if (!file || !file->fops)
         return -EINVAL;
 
-    if (ISDEV(file->vnode))
-        return kdev_file_lseek(&VNODE_DEV(file->vnode), file, offset, whence);
-
-    if (!file->vnode->fs)
-        return -EINVAL;
-
-    /* pipes can't seek */
-    if (!file->vnode->fs->fops.lseek)
+    /* pipes, terminals and sockets can't seek */
+    if (!file->fops->lseek)
         return -ESPIPE;
 
-    return file->vnode->fs->fops.lseek(file, offset, whence);
+    return file->fops->lseek(file, offset, whence);
 }
 
 /**
@@ -161,16 +139,16 @@ off_t vfs_file_lseek(struct file *file, off_t offset, int whence)
  */
 ssize_t vfs_file_readdir(struct file *file, struct dirent *dirent)
 {
-    if (!file || !file->vnode || !file->vnode->fs)
+    if (!file || !file->fops || !file->vnode)
         return -EINVAL;
 
     if (!S_ISDIR(file->vnode->mode))
         return -ENOTDIR;
 
-    if (!file->vnode->fs->fops.readdir)
+    if (!file->fops->readdir)
         return -ENOSYS;
 
-    return file->vnode->fs->fops.readdir(file, dirent);
+    return file->fops->readdir(file, dirent);
 }
 
 /**
@@ -182,25 +160,16 @@ ssize_t vfs_file_readdir(struct file *file, struct dirent *dirent)
  */
 ssize_t vfs_file_close(struct file *file)
 {
-    if (!file || !file->vnode)
+    if (!file || !file->fops)
         return -EINVAL;
 
     vfs_file_lock_release(file);
 
-    if (file->flags & FILE_SOCKET)
-        return socket_shutdown(file, SHUT_RDWR);
-
-    if (ISDEV(file->vnode))
-        return kdev_file_close(&VNODE_DEV(file->vnode), file);
-
-    if (!file->vnode->fs)
-        return -EINVAL;
+    if (file->fops->close)
+        return file->fops->close(file);
 
     /* by default, the vnode's reference is dropped */
-    if (!file->vnode->fs->fops.close)
-        return posix_file_close(file);
-
-    return file->vnode->fs->fops.close(file);
+    return file->vnode ? posix_file_close(file) : 0;
 }
 
 /**
@@ -212,22 +181,10 @@ ssize_t vfs_file_close(struct file *file)
  */
 int vfs_file_trunc(struct file *file, off_t len)
 {
-    if (file && file->flags & FILE_SOCKET)
+    if (!file || !file->fops || !file->fops->trunc)
         return -EINVAL;
 
-    if (!file || !file->vnode)
-        return -EINVAL;
-
-    if (ISDEV(file->vnode))
-        return -EINVAL;
-
-    if (!file->vnode->fs)
-        return -EINVAL;
-
-    if (!file->vnode->fs->fops.trunc)
-        return -ENOSYS;
-
-    return file->vnode->fs->fops.trunc(file, len);
+    return file->fops->trunc(file, len);
 }
 
 /**
@@ -242,8 +199,8 @@ int vfs_file_trunc(struct file *file, off_t len)
  */
 struct waitq *vfs_file_wait_queue(struct file *file, int write)
 {
-    if (file->flags & FILE_SOCKET)
-        return socket_wait_queue(file, write);
+    if (file->fops && file->fops->wait_queue)
+        return file->fops->wait_queue(file, write);
 
     if (!file->vnode)
         return NULL;
@@ -261,26 +218,17 @@ struct waitq *vfs_file_wait_queue(struct file *file, int write)
  */
 int vfs_file_can_read(struct file *file, size_t size)
 {
-    if (file && file->flags & FILE_SOCKET)
-        return socket_can_read(file, size);
-
-    if (!file || !file->vnode)
+    if (!file || !file->fops)
         return -EINVAL;
 
     /* reading a regular file or a directory never waits */
-    if (S_ISREG(file->vnode->mode) || S_ISDIR(file->vnode->mode))
+    if (file->vnode && (S_ISREG(file->vnode->mode) || S_ISDIR(file->vnode->mode)))
         return 1;
 
-    if (ISDEV(file->vnode))
-        return kdev_file_can_read(&VNODE_DEV(file->vnode), file, size);
-
-    if (!file->vnode->fs)
-        return -EINVAL;
-
-    if (!file->vnode->fs->fops.can_read)
+    if (!file->fops->can_read)
         return -ENOSYS;
 
-    return file->vnode->fs->fops.can_read(file, size);
+    return file->fops->can_read(file, size);
 }
 
 /**
@@ -294,25 +242,16 @@ int vfs_file_can_read(struct file *file, size_t size)
  */
 int vfs_file_can_write(struct file *file, size_t size)
 {
-    if (file && file->flags & FILE_SOCKET)
-        return socket_can_write(file, size);
-
-    if (!file || !file->vnode)
+    if (!file || !file->fops)
         return -EINVAL;
 
-    if (S_ISREG(file->vnode->mode))
+    if (file->vnode && S_ISREG(file->vnode->mode))
         return 1;
 
-    if (ISDEV(file->vnode))
-        return kdev_file_can_write(&VNODE_DEV(file->vnode), file, size);
-
-    if (!file->vnode->fs)
-        return -EINVAL;
-
-    if (!file->vnode->fs->fops.can_write)
+    if (!file->fops->can_write)
         return -ENOSYS;
 
-    return file->vnode->fs->fops.can_write(file, size);
+    return file->fops->can_write(file, size);
 }
 
 /**
@@ -324,18 +263,11 @@ int vfs_file_can_write(struct file *file, size_t size)
  */
 int vfs_file_eof(struct file *file)
 {
-    if (!file || !file->vnode)
+    if (!file || !file->fops)
         return -EINVAL;
 
-    if (ISDEV(file->vnode))
-        return kdev_file_eof(&VNODE_DEV(file->vnode), file);
-
-    if (!file->vnode->fs)
-        return -EINVAL;
-
-    if (!file->vnode->fs->fops.eof)
+    if (!file->fops->eof)
         return -ENOSYS;
 
-    return file->vnode->fs->fops.eof(file);
+    return file->fops->eof(file);
 }
-

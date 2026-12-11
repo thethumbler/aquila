@@ -38,9 +38,10 @@ of functions: a socket has a `struct sock_ops` (`bind`, `connect`,
 `listen`, `accept`, `send`, `recv`, `getname`, `getsockopt`,
 `setsockopt`, `ioctl`, `can_read`, `can_write`, `wait_queue`, `shut`,
 `shutdown`), and the system calls call the socket's. `socket_create()`
-picks the table by domain and type. A file that is a socket has `FILE_SOCKET` in its flags;
-`read()` on it is `recv()`, `write()` is `send()`
-([`fs/fops.c`](../../kernel/fs/fops.c)).
+picks the table by domain and type. A file that is a socket has a `socket` (and no vnode) and
+`socket_fops` as its `fops` (`socket_file_init()` makes one, whatever the
+domain); `read()` on it is `recv()`, `write()` is `send()`
+([`net/socket.c`](../../kernel/net/socket.c)).
 
 **Waiting.** A reader with nothing to read sleeps on its socket's wait
 queue until data comes, and so does `poll()` or `select()` on it: the

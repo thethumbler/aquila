@@ -108,25 +108,34 @@ It has two tables of operations, for two kinds of objects:
   at the file's offset, `lseek`, `ioctl`, `trunc`, `close`, three
   questions: `can_read`, `can_write` (would it wait?) and `eof`, and
   `read_timeout` (how long a read with nothing to return may wait: a
-  terminal's `VTIME`).
+  terminal's `VTIME`), and `wait_queue` (what a reader or writer sleeps
+  on, for `poll()`).
 
-An operation a filesystem doesn't have is `NULL`, and the VFS answers
-`ENOSYS` (or a sensible default: a file without `lseek` is a pipe,
-`ESPIPE`).
+An operation that is `NULL` fails with `ENOSYS`, except `lseek`, which
+is `ESPIPE` (a file that can't seek is a stream: a pipe, a terminal, a
+socket) and `trunc`, which is `EINVAL` (it has no length to change).
 
 The VFS calls them through small wrappers, one per operation:
 `vfs_read()`, `vfs_vmknod()`, `vfs_file_read()`, ... in
 [`fs/vops.c`](../../kernel/fs/vops.c), [`fs/fops.c`](../../kernel/fs/fops.c),
 [`fs/read.c`](../../kernel/fs/read.c), [`fs/write.c`](../../kernel/fs/write.c)
-and the others. Each one checks the request, and sends it where it goes:
+and the others. The wrappers on an **open file** (`vfs_file_*()`) don't
+choose where a request goes: the file's `fops` does, and it was set when
+the file was opened, by whoever made it:
 
-- a **device node** (character or block) goes to the device layer,
-  `kdev_*()`, whatever filesystem holds the node (see
+- a file on a **device node** (character or block, whatever filesystem
+  holds the node) has its driver's `fops` (`kdev_file_open()`, see
   [Devices and terminals](devices.md));
-- a **FIFO** becomes an end of a pipe when it's opened;
-- a **socket** (an open file with `FILE_SOCKET`) goes to the socket
-  layer (see [Networking](networking.md));
-- anything else goes to the vnode's filesystem.
+- a **FIFO** becomes an end of a pipe when it's opened, and a pipe's ends
+  have pipefs's;
+- a **socket** has `socket_fops` (see [Networking](networking.md)); it is
+  open on a `socket`, not a vnode;
+- anything else has its filesystem's.
+
+The wrappers keep what is the same for every kind: the checks about the
+file's mode (a directory is read with `readdir`), and what a missing
+operation answers. The wrappers on a **vnode** (`vfs_read()`, ...) still
+send a device node to the device layer, `kdev_*()`.
 
 ### The POSIX helpers
 
@@ -273,8 +282,8 @@ once, and the vnode reference goes.
 
 `poll()` and `select()` wait until any of several files can be read or
 written. Each file says which queue a reader or writer of it would sleep
-on (`vfs_file_wait_queue()`: the vnode's `read_queue` or `write_queue`, a
-socket's own); the thread registers on all of them (`poll_register()`,
+on (`vfs_file_wait_queue()`: the file's `wait_queue`, else its vnode's
+`read_queue` or `write_queue`; a socket's own); the thread registers on all of them (`poll_register()`,
 [`sys/waitq.c`](../../kernel/sys/waitq.c)) and sleeps. A wakeup of any
 of those queues wakes it to look again. A file that can't say what it
 would sleep on registers `NULL`, which any wakeup matches.
@@ -422,7 +431,7 @@ Nearly nothing. The VFS is written against the kernel's interfaces only:
 | `kernel/fs/lookup.c`                     | kernel | path lookup, `..`, symbolic links, `vfs_vnode_path()` |
 | `kernel/fs/mount.c`                      | kernel | `vfs_mount()`, the root from a disk          |
 | `kernel/fs/vops.c`, `read.c`, `write.c`, `readdir.c`, `trunc.c`, `ioctl.c`, `close.c` | kernel | the vnode operations' wrappers |
-| `kernel/fs/fops.c`                       | kernel | the open file operations' wrappers, devices, FIFOs, sockets |
+| `kernel/fs/fops.c`                       | kernel | the open file operations' wrappers (they call the file's `fops`) |
 | `kernel/fs/mknod.c`, `unlink.c`, `link.c`, `attr.c`, `stat.c` | kernel | creating, removing, linking, renaming, attributes |
 | `kernel/fs/file.c`                       | kernel | open files, holding them                     |
 | `kernel/fs/posix/`                       | kernel | the POSIX file operations most filesystems use |

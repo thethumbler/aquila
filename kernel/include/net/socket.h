@@ -66,8 +66,9 @@ struct sock_ops {
     int (*shut) (struct file *socket, int how);
 };
 
-/* An open file's flag: it's a socket. */
-#define FILE_SOCKET     0x80000000
+/* Makes an open file a socket: what it is open on, and the operations on
+ * it (net/socket.c). */
+void socket_file_init(struct file *file, struct socket *socket);
 
 /* The sockets' operations, whatever their domain (net/socket.c). */
 int socket_create(struct file *file, int domain, int type, int protocol);

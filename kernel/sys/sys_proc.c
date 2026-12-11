@@ -613,7 +613,7 @@ long sys_mmap(struct aquila_mmap_args *uargs, void **ret)
         return -EBADF;
     }
 
-    if (file && (file->flags & FILE_SOCKET)) {
+    if (file && file->socket) {
         return -ENODEV;
     }
 

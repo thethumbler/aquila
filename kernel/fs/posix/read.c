@@ -36,11 +36,8 @@ ssize_t posix_file_read(struct file *file, struct iobuf *io)
     
     /* a device may limit the wait (a terminal's VTIME) */
     uint64_t until = 0;
-    struct fops *fops = ISDEV(file->vnode) ? kdev_fops(&VNODE_DEV(file->vnode)) :
-                        file->vnode->fs ? &file->vnode->fs->fops : NULL;
-
-    if (fops && fops->read_timeout) {
-        uint64_t timeout = fops->read_timeout(file);
+    if (file->fops && file->fops->read_timeout) {
+        uint64_t timeout = file->fops->read_timeout(file);
 
         if (timeout)
             until = arch_rtime_ns() + timeout;

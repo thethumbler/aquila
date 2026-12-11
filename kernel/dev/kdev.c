@@ -44,18 +44,6 @@ static inline struct dev *kdev_get(struct devid *dd)
 }
 
 /**
- * Returns the file operations of a device.
- *
- * @param dd  the device's number
- * @return its file operations, or NULL if there is no such device
- */
-struct fops *kdev_fops(struct devid *dd)
-{
-    struct dev *dev = kdev_get(dd);
-    return dev ? &dev->fops : NULL;
-}
-
-/**
  * Closes a device: there is nothing to do.
  *
  * @param dev  the device's number
@@ -385,184 +373,13 @@ int kdev_file_open(struct devid *dd, struct file *file)
     if (!(dev = kdev_get(dd)))
         return -ENXIO;
 
+    /* the file's operations are the driver's from now on */
+    file->fops = &dev->fops;
+
     if (!dev->fops.open)
         return -ENXIO;
 
     return dev->fops.open(file);
-}
-
-/**
- * Reads an open device file, through its driver's file operations.
- *
- * @param dd    the device's number
- * @param file  the open file
- * @param io    where to put what is read
- * @return how many bytes were read, or a negative errno
- */
-ssize_t kdev_file_read(struct devid *dd, struct file *file, struct iobuf *io)
-{
-    struct dev *dev = NULL;
-
-    if (!(dev = kdev_get(dd)))
-        return -ENXIO;
-
-    if (!dev->fops.read)
-        return -ENXIO;
-
-    return dev->fops.read(file, io);
-}
-
-/**
- * Writes to an open device file, through its driver's file operations.
- *
- * @param dd    the device's number
- * @param file  the open file
- * @param io    what to write
- * @return how many bytes were written, or a negative errno
- */
-ssize_t kdev_file_write(struct devid *dd, struct file *file, struct iobuf *io)
-{
-    struct dev *dev = NULL;
-
-    if (!(dev = kdev_get(dd)))
-        return -ENXIO;
-
-    if (!dev->fops.write)
-        return -ENXIO;
-
-    return dev->fops.write(file, io);
-}
-
-/**
- * Moves an open device file's offset, through its driver's file
- * operations.
- *
- * @param dd      the device's number
- * @param file    the open file
- * @param offset  the offset
- * @param whence  what it is from (`SEEK_SET`, `SEEK_CUR`, `SEEK_END`)
- * @return the new offset, or a negative errno (`-ESPIPE` for a device that
- *         can't seek)
- */
-off_t kdev_file_lseek(struct devid *dd, struct file *file, off_t offset, int whence)
-{
-    struct dev *dev = NULL;
-
-    if (!(dev = kdev_get(dd)))
-        return -ENXIO;
-
-    /* terminals and other streams can't seek */
-    if (!dev->fops.lseek)
-        return -ESPIPE;
-
-    return dev->fops.lseek(file, offset, whence);
-}
-
-/**
- * Closes an open device file, through its driver's file operations.
- *
- * @param dd    the device's number
- * @param file  the open file
- * @return 0, or a negative errno
- */
-ssize_t kdev_file_close(struct devid *dd, struct file *file)
-{
-    struct dev *dev = NULL;
-
-    if (!(dev = kdev_get(dd)))
-        return -ENXIO;
-
-    /* by default, release the reference to the device's vnode */
-    if (!dev->fops.close)
-        return posix_file_close(file);
-
-    return dev->fops.close(file);
-}
-
-/**
- * Passes an `ioctl()` on an open device file to its driver's file
- * operations.
- *
- * @param dd       the device's number
- * @param file     the open file
- * @param request  the request
- * @param argp     its argument
- * @return what the driver returns, or a negative errno
- */
-int kdev_file_ioctl(struct devid *dd, struct file *file, int request, void *argp)
-{
-    struct dev *dev = NULL;
-
-    if (!(dev = kdev_get(dd)))
-        return -ENXIO;
-
-    if (!dev->fops.ioctl)
-        return -ENXIO;
-
-    return dev->fops.ioctl(file, request, argp);
-}
-
-/**
- * Asks a device's driver whether a read wouldn't have to wait.
- *
- * @param dd    the device's number
- * @param file  the open file
- * @param size  how much would be read
- * @return whether it can be read, or a negative errno
- */
-int kdev_file_can_read(struct devid *dd, struct file * file, size_t size)
-{
-    struct dev *dev = NULL;
-
-    if (!(dev = kdev_get(dd)))
-        return -ENXIO;
-
-    if (!dev->fops.can_read)
-        return -ENXIO;
-
-    return dev->fops.can_read(file, size);
-}
-
-/**
- * Asks a device's driver whether a write wouldn't have to wait.
- *
- * @param dd    the device's number
- * @param file  the open file
- * @param size  how much would be written
- * @return whether it can be written, or a negative errno
- */
-int kdev_file_can_write(struct devid *dd, struct file * file, size_t size)
-{
-    struct dev *dev = NULL;
-
-    if (!(dev = kdev_get(dd)))
-        return -ENXIO;
-
-    if (!dev->fops.can_write)
-        return -ENXIO;
-
-    return dev->fops.can_write(file, size);
-}
-
-/**
- * Asks a device's driver whether a read that found no data is at the
- * end of the file.
- *
- * @param dd    the device's number
- * @param file  the open file
- * @return whether it is, or a negative errno
- */
-int kdev_file_eof(struct devid *dd, struct file *file)
-{
-    struct dev *dev = NULL;
-
-    if (!(dev = kdev_get(dd)))
-        return -ENXIO;
-
-    if (!dev->fops.eof)
-        return -ENXIO;
-
-    return dev->fops.eof(file);
 }
 
 /**

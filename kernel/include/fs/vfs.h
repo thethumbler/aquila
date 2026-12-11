@@ -25,6 +25,8 @@ struct iobuf;
  * An open file's operations. `read` and `write` move the bytes through an
  * iobuf (fs/iobuf.h), whose `resid` is how many are asked for.
  */
+struct socket;
+
 struct fops {
     int         (*open)    (struct file *file);
     ssize_t     (*read)    (struct file *file, struct iobuf *io);
@@ -43,6 +45,11 @@ struct fops {
     /* how long a read with nothing to return waits (ns); 0 means until
      * data comes */
     uint64_t    (*read_timeout) (struct file *);
+
+    /* the wait queue a reader (or a writer) sleeps on until it can go on,
+     * which poll() and select() wait on too; without this, it is the
+     * vnode's `read_queue` (`write_queue`) */
+    struct waitq *(*wait_queue) (struct file *file, int write);
 };
 
 #include <aquila/errno.h>
@@ -159,10 +166,15 @@ struct vnode {
  * status flags, shared by the descriptors that dup() and fork() copy.
  */
 struct file {
-    union {
-        struct vnode *vnode;
-        struct socket *socket;
-    };
+    /* what operates on it: set when it is opened (by `vfs_file_open()`:
+     * its filesystem's or its device's; sockets and pipes make their own),
+     * and what the `vfs_file_*()` functions call */
+    const struct fops *fops;
+
+    /* what it is open on: a vnode, or a socket (`socket_file_init()`),
+     * never both */
+    struct vnode *vnode;
+    struct socket *socket;
 
     off_t offset;
     int flags;      /* open flags (O_*) */

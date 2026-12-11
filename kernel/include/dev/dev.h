@@ -60,16 +60,8 @@ ssize_t kdev_write(struct devid *dd, off_t offset, struct iobuf *io);
 int     kdev_ioctl(struct devid *dd, int request, void *argp);
 int     kdev_map(struct devid *dd, struct vm_space *vm_space, struct vm_entry *vm_entry);
 
-struct fops *kdev_fops(struct devid *dd);
+/* Opens a device file: its driver's file operations become the file's. */
 int     kdev_file_open(struct devid *dd, struct file *file);
-ssize_t kdev_file_read(struct devid *dd, struct file *file, struct iobuf *io);
-ssize_t kdev_file_write(struct devid *dd, struct file *file, struct iobuf *io);
-off_t   kdev_file_lseek(struct devid *dd, struct file *file, off_t offset, int whence);
-ssize_t kdev_file_close(struct devid *dd, struct file *file);
-int     kdev_file_ioctl(struct devid *dd, struct file *file, int request, void *argp);
-int     kdev_file_can_read(struct devid *dd, struct file * file, size_t size);
-int     kdev_file_can_write(struct devid *dd, struct file * file, size_t size);
-int     kdev_file_eof(struct devid *dd, struct file *file);
 
 /* A device number from its major and minor numbers, and back; a vnode's
  * device as a devid. */
