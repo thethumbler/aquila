@@ -213,11 +213,14 @@ int vfs_map(struct vm_space *vm_space, struct vm_entry *vm_entry)
     if (!vnode || !vnode->fs)
         return -EINVAL;
 
-    if (ISDEV(vnode))
-        return kdev_map(&VNODE_DEV(vnode), vm_space, vm_entry);
+    /* a device node: the device layer maps it */
+    const struct fs *fs = ISDEV(vnode) ? vfs_devnode() : vnode->fs;
 
-    if (!vnode->fs->vops.map)
+    if (!fs)
+        return -ENODEV;
+
+    if (!fs->vops.map)
         return -ENOSYS;
 
-    return vnode->fs->vops.map(vm_space, vm_entry);
+    return fs->vops.map(vm_space, vm_entry);
 }

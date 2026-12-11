@@ -14,6 +14,7 @@
 #include <dev/dev.h>
 #include <fs/vfs.h>
 #include <fs/posix.h>
+#include <fs/pagecache.h>
 #include <dev/blkcache.h>
 
 MALLOC_DEFINE(M_KDEV_BLK, "kdev-blk", "kdev block buffer");
@@ -426,10 +427,74 @@ void kdev_blkdev_register(devid_t major, struct dev *dev)
 }
 
 /**
- * Starts the device layer, at boot. It has nothing to set up: the drivers
- * register themselves.
+ * Finds a device's number by its name, as `root=` says it (`/dev/hda2`):
+ * each block driver that has a `lookup` is asked.
+ *
+ * @param name  the device's name
+ * @param dev   set to its number
+ * @return 0, or `-ENODEV` if no driver knows the name
+ */
+int kdev_lookup(const char *name, dev_t *dev)
+{
+    for (int i = 0; i < 256; ++i)
+        if (blkdev[i] && blkdev[i]->lookup && !blkdev[i]->lookup(name, dev))
+            return 0;
+
+    return -ENODEV;
+}
+
+/* what the VFS asks of a device node (vfs_devnode_register()): the node's
+ * number is its vnode's */
+
+static ssize_t node_read(struct vnode *vnode, off_t off, struct iobuf *io)
+{
+    return kdev_read(&VNODE_DEV(vnode), off, io);
+}
+
+static ssize_t node_write(struct vnode *vnode, off_t off, struct iobuf *io)
+{
+    return kdev_write(&VNODE_DEV(vnode), off, io);
+}
+
+static int node_ioctl(struct vnode *vnode, int request, void *argp)
+{
+    return kdev_ioctl(&VNODE_DEV(vnode), request, argp);
+}
+
+static int node_map(struct vm_space *vm_space, struct vm_entry *vm_entry)
+{
+    struct vnode *vnode = vnode_of_object(vm_entry->vm_object);
+
+    return vnode ? kdev_map(&VNODE_DEV(vnode), vm_space, vm_entry) : -EINVAL;
+}
+
+static int node_open(struct file *file)
+{
+    return kdev_file_open(&VNODE_DEV(file->vnode), file);
+}
+
+static const struct fs kdev_node = {
+    .name = "kdev",
+    .vops = {
+        .read  = node_read,
+        .write = node_write,
+        .ioctl = node_ioctl,
+        .map   = node_map,
+    },
+    .fops = {
+        .open = node_open,
+    },
+};
+
+/**
+ * Starts the device layer, at boot: the VFS is told what to do for a
+ * device node, and the block cache is to write back its old blocks along
+ * with the page cache's dirty pages. The drivers register themselves.
  */
 void kdev_init()
 {
     printk("kdev: initializing\n");
+
+    vfs_devnode_register(&kdev_node);
+    vfs_flusher_add(blkcache_flush_old);
 }

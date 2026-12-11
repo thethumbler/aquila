@@ -124,7 +124,7 @@ choose where a request goes: the file's `fops` does, and it was set when
 the file was opened, by whoever made it:
 
 - a file on a **device node** (character or block, whatever filesystem
-  holds the node) has its driver's `fops` (`kdev_file_open()`, see
+  holds the node) has its driver's `fops` (the device layer's open, see
   [Devices and terminals](devices.md));
 - a **FIFO** becomes an end of a pipe when it's opened, and a pipe's ends
   have pipefs's;
@@ -134,8 +134,12 @@ the file was opened, by whoever made it:
 
 The wrappers keep what is the same for every kind: the checks about the
 file's mode (a directory is read with `readdir`), and what a missing
-operation answers. The wrappers on a **vnode** (`vfs_read()`, ...) still
-send a device node to the device layer, `kdev_*()`.
+operation answers. The wrappers on a **vnode** (`vfs_read()`, ...) send a
+device node to what the device layer registered for it
+(`vfs_devnode_register()`: its `vops` read, write, ioctl and map the
+node, its `fops.open` opens a file on it), so the VFS includes nothing of
+`dev/`; a node's number is the vnode's `rdev`
+([`fs/devno.h`](../../kernel/include/fs/devno.h)).
 
 ### The POSIX helpers
 
@@ -239,7 +243,8 @@ binds its root. The mount is remembered for `/proc/mounts`.
 
 The root filesystem is mounted before there is any process (see
 [Booting](booting.md)): the initramfs from the boot loader's module, or a
-disk partition named by `root=` (`vfs_mount_root_dev()`).
+disk partition named by `root=`, which the device layer turns into a
+number (`kdev_lookup()`) for `vfs_mount_root_dev()`.
 
 AquilaOS has no `umount`: what's mounted stays mounted until the system
 stops.
@@ -416,8 +421,8 @@ Nearly nothing. The VFS is written against the kernel's interfaces only:
 - `copyin()` and `copyout()`, under the iobuf, are the architecture's
   (`arch_copy_user()`, see [The kernel and the machine](architecture.md));
 - the root device names `root=` accepts (`/dev/hda1` to `/dev/hdd4`, see
-  `root_dev()` in [`fs/mount.c`](../../kernel/fs/mount.c)) are the PC's
-  ATA disks;
+  `ata_lookup()` in [`dev/ata/ata.c`](../../kernel/dev/ata/ata.c)) are the
+  PC's ATA disks;
 - the disk filesystems read their on-disk structures as they are in
   memory, which works because the CPUs AquilaOS runs on (x86, aarch64)
   are little-endian, as ext2 and minix are.

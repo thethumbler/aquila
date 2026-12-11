@@ -1,6 +1,7 @@
 /** \file
  * The operations on open files: each goes to the open file's `fops`, which
- * its opener chose: its filesystem's, its device's (`kdev_file_open()`),
+ * its opener chose: its filesystem's, its device's (the device layer's
+ * `fops.open` for a device node, `vfs_devnode()`),
  * a pipe's or a socket's. What is left here is what every kind shares:
  * checks that are about the file's mode, and what a missing operation
  * answers.
@@ -13,7 +14,6 @@
 #include <fs/vfs.h>
 #include <fs/posix.h>
 #include <fs/pipe.h>
-#include <dev/dev.h>
 #include <aquila/fcntl.h>
 
 /**
@@ -33,8 +33,16 @@ int vfs_file_open(struct file *file)
     if (S_ISDIR(file->vnode->mode) && (file->flags & (O_WRONLY | O_RDWR)))
         return -EISDIR;
 
-    if (ISDEV(file->vnode))
-        return kdev_file_open(&VNODE_DEV(file->vnode), file);
+    /* a device node: the device layer opens it (and gives the file its
+     * driver's `fops`) */
+    if (ISDEV(file->vnode)) {
+        const struct fs *devnode = vfs_devnode();
+
+        if (!devnode || !devnode->fops.open)
+            return -ENODEV;
+
+        return devnode->fops.open(file);
+    }
 
     /* a FIFO's open file becomes an end of its pipe (and has its fops) */
     if (S_ISFIFO(file->vnode->mode))

@@ -35,7 +35,8 @@ the kernel. `mknod /dev/hda1 b 3 1` makes "block device, major 3, minor
 1", which is the ATA driver's first partition of the first disk.
 
 AquilaOS packs the two into a `dev_t` with `DEV(major, minor)`, eight bits
-each ([`include/dev/dev.h`](../../kernel/include/dev/dev.h)); `DEV_MAJOR()`
+each ([`include/fs/devno.h`](../../kernel/include/fs/devno.h), the VFS's:
+it is the vnode's `rdev`); `DEV_MAJOR()`
 and `DEV_MINOR()` take them apart. The kernel makes no nodes itself,
 except `/dev/console`: `/etc/runit/1` makes them at boot with `mknod`,
 in devfs (see [Filesystems](filesystems.md)).
@@ -82,13 +83,16 @@ struct dev {
 };
 ```
 
-When the VFS opens a device node, it calls `kdev_file_open()` with the
-node's `struct devid` (type, major, minor); `kdev` finds the driver, and
-the driver's `fops` become the open file's (`file->fops`), so reading,
-writing and closing it call the driver's functions directly. The
-vnode-level calls (`kdev_read()` and so on, for a device node read as a
-vnode: a block device under a filesystem) find the driver by the same
-`devid`. A function the driver doesn't have fails as any open file's
+The VFS knows nothing of this layer: `kdev_init()` registers what it does
+for a device node (`vfs_devnode_register()`), and the VFS calls that. To
+open one it calls `kdev_file_open()` with the node's `struct devid` (type,
+major, minor); `kdev` finds the driver, and the driver's `fops` become the
+open file's (`file->fops`), so reading, writing and closing it call the
+driver's functions directly. The vnode-level calls (`kdev_read()` and so
+on, for a device node read as a vnode: a block device under a filesystem)
+find the driver by the same `devid`. A driver can name its devices for
+`root=` (`lookup`, `kdev_lookup()`), and the block cache is written back
+by the page cache's flusher thread (`vfs_flusher_add()`). A function the driver doesn't have fails as any open file's
 does (`ENOSYS`; `lseek` is `ESPIPE`), and a missing `close` only drops
 the vnode's reference (`posix_file_close()`).
 

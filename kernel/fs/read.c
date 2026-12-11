@@ -7,7 +7,6 @@
 #include <fs/vfs.h>
 #include <fs/pagecache.h>
 #include <fs/iobuf.h>
-#include <dev/dev.h>
 #include <mm/vm.h>
 
 /**
@@ -50,19 +49,18 @@ ssize_t vfs_read_raw(struct vnode *vnode, off_t off, struct iobuf *io)
     if (!vnode)
         return -EINVAL;
 
-    /* a device node: the driver reads it */
-    if (ISDEV(vnode))
-        return kdev_read(&VNODE_DEV(vnode), off, io);
+    /* a device node: the device layer reads it */
+    const struct fs *fs = ISDEV(vnode) ? vfs_devnode() : vnode->fs;
 
     /* invalid request */
-    if (!vnode->fs)
-        return -EINVAL;
+    if (!fs)
+        return ISDEV(vnode) ? -ENODEV : -EINVAL;
 
     /* the filesystem doesn't support it */
-    if (!vnode->fs->vops.read)
+    if (!fs->vops.read)
         return -ENOSYS;
 
-    return vnode->fs->vops.read(vnode, off, io);
+    return fs->vops.read(vnode, off, io);
 }
 
 /**

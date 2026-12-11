@@ -4,7 +4,6 @@
 
 #include <core/system.h>
 #include <fs/vfs.h>
-#include <dev/dev.h>
 
 /**
  * Passes an `ioctl()` request to a vnode's device driver, or to its
@@ -24,18 +23,17 @@ int vfs_ioctl(struct vnode *vnode, unsigned long request, void *argp)
     if (!vnode)
         return -EINVAL;
 
-    /* a device node: the driver handles it */
-    if (ISDEV(vnode))
-        return kdev_ioctl(&VNODE_DEV(vnode), request, argp);
+    /* a device node: the device layer handles it */
+    const struct fs *fs = ISDEV(vnode) ? vfs_devnode() : vnode->fs;
 
     /* invalid request */
-    if (!vnode->fs)
-        return -EINVAL;
+    if (!fs)
+        return ISDEV(vnode) ? -ENODEV : -EINVAL;
 
     /* the filesystem doesn't support it */
-    if (!vnode->fs->vops.ioctl)
+    if (!fs->vops.ioctl)
         return -ENOSYS;
 
-    return vnode->fs->vops.ioctl(vnode, request, argp);
+    return fs->vops.ioctl(vnode, request, argp);
 }
 

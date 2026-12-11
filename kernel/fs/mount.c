@@ -9,7 +9,6 @@
 #include <fs/pagecache.h>
 #include <mm/vm.h>
 #include <fs/devfs.h>
-#include <dev/dev.h>
 #include <ds/queue.h>
 
 /* the mounts, for /proc/mounts */
@@ -102,36 +101,20 @@ int vfs_mount(const char *type, const char *dir, int flags, void *data, struct u
     return err;
 }
 
-/** Gets the device number of an ATA disk partition, by its name
- * (`/dev/hda1` to `/dev/hdd4`). Returns 0, or `-ENODEV` for another name. */
-static int root_dev(const char *name, dev_t *dev)
-{
-    if (strncmp(name, "/dev/hd", 7) || name[7] < 'a' || name[7] > 'd' ||
-        name[8] < '1' || name[8] > '4' || name[9])
-        return -ENODEV;
-
-    *dev = DEV(3, (name[7] - 'a') * 64 + name[8] - '0');
-    return 0;
-}
-
 /**
- * Mounts the root filesystem from a disk partition (the `root=/dev/hda2`
- * kernel argument). There are no device nodes yet at boot, so the
- * partition's vnode is made here, as the RAM disk's is.
+ * Mounts the root filesystem from a block device (the `root=/dev/hda2`
+ * kernel argument, which the device layer turns into a number). There are
+ * no device nodes yet at boot, so the device's vnode is made here, as the
+ * RAM disk's is.
  *
- * @param name  the partition's name, `/dev/hda1` to `/dev/hdd4`
+ * @param rdev  the device's number
  * @param type  the filesystem's type (`rootfstype=`), or NULL for ext2
- * @return 0, `-ENODEV` for a bad name, `-EINVAL` for an unknown type, or
- *         the filesystem's error
+ * @return 0, `-EINVAL` for an unknown type, or the filesystem's error
  */
-int vfs_mount_root_dev(const char *name, const char *type)
+int vfs_mount_root_dev(dev_t rdev, const char *type)
 {
     struct fs *fs = NULL;
-    dev_t rdev;
     int err;
-
-    if ((err = root_dev(name, &rdev)))
-        return err;
 
     if (!type)
         type = "ext2";
@@ -161,7 +144,7 @@ int vfs_mount_root_dev(const char *name, const char *type)
         return err;
     }
 
-    printk("kernel: root is %s (%s)\n", name, type);
+    printk("kernel: root is device %d:%d (%s)\n", DEV_MAJOR(rdev), DEV_MINOR(rdev), type);
 
     if (fs->cached)
         vm_cache_flusher_start();

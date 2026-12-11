@@ -5,7 +5,6 @@
 #include <core/system.h>
 #include <fs/vfs.h>
 #include <fs/pagecache.h>
-#include <dev/dev.h>
 #include <mm/vm.h>
 
 /**

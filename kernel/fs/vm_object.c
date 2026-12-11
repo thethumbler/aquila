@@ -32,7 +32,6 @@
 #include <core/module.h>
 #include <mm/vm.h>
 #include <mm/pmap.h>
-#include <dev/blkcache.h>
 #include <sys/sched.h>
 #include <sys/proc.h>
 #include <sys/kthread.h>
@@ -640,15 +639,39 @@ int vm_cache_flush_all(void)
     return flush_objects(0);
 }
 
+/* what else the flusher runs every second (vfs_flusher_add()) */
+#define FLUSHER_HOOKS   4
+
+static void (*flusher_hooks[FLUSHER_HOOKS])(void);
+static int flusher_hooks_nr;
+
+/**
+ * Has the flusher run a function every second, along with writing back the
+ * dirty pages: for what else holds old writes that would wait for their
+ * next use otherwise (the disks' block cache).
+ *
+ * @param periodic  the function
+ * @return 0, or `-ENOSPC` if there are too many
+ */
+int vfs_flusher_add(void (*periodic)(void))
+{
+    if (flusher_hooks_nr == FLUSHER_HOOKS)
+        return -ENOSPC;
+
+    flusher_hooks[flusher_hooks_nr++] = periodic;
+    return 0;
+}
+
 /** The flusher: every second, writes back the pages dirty for longer than
- * `DIRTY_AGE`, and has the disks' block cache write its own old blocks
- * (it would wait for its next use otherwise). */
+ * `DIRTY_AGE`, and runs what was added to it (`vfs_flusher_add()`). */
 static void flusher_main(void *arg __unused)
 {
     for (;;) {
         sched_sleep(arch_rtime_ns() + FLUSHER_PERIOD);
         flush_objects(1);
-        blkcache_flush_old();
+
+        for (int i = 0; i < flusher_hooks_nr; ++i)
+            flusher_hooks[i]();
     }
 }
 

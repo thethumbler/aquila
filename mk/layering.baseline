@@ -1,14 +1,4 @@
 kernel/core/printk.c sys/waitq.h
-kernel/fs/fops.c dev/dev.h
-kernel/fs/initramfs/initramfs.c dev/ramdev.h
-kernel/fs/ioctl.c dev/dev.h
-kernel/fs/mount.c dev/dev.h
-kernel/fs/posix/read.c dev/dev.h
-kernel/fs/read.c dev/dev.h
-kernel/fs/trunc.c dev/dev.h
-kernel/fs/vfs.c dev/dev.h
-kernel/fs/vm_object.c dev/blkcache.h
-kernel/fs/write.c dev/dev.h
 kernel/include/core/arch.h dev/irq.h
 kernel/include/core/arch.h sys/proc.h
 kernel/include/core/system.h mm/kvmem.h

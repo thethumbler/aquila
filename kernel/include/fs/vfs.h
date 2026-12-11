@@ -56,6 +56,7 @@ struct fops {
 #include <sys/proc.h>
 #include <ds/queue.h>
 #include <fs/stat.h>
+#include <fs/devno.h>
 #include <mm/vm.h>
 
 MALLOC_DECLARE(M_VNODE);
@@ -224,11 +225,19 @@ static inline int __vfs_eof_never (struct file *f){return 0;}
 /* Whether a vnode is a device. */
 #define ISDEV(vnode) (S_ISCHR((vnode)->mode) || S_ISBLK((vnode)->mode))
 
+/* What the device layer does for a device node, whatever filesystem holds
+ * it: its `vops` read, write, ioctl and map the node, and its `fops.open`
+ * opens a file on it (which chooses the file's own `fops`). The device
+ * layer registers it at boot (dev/kdev.c), so that the VFS needs nothing
+ * of it. */
+void vfs_devnode_register(const struct fs *ops);
+const struct fs *vfs_devnode(void);
+
 /* Filesystems and mounts */
 void    vfs_init(void);
 int     vfs_install(struct fs *fs);
 int     vfs_mount_root(struct vnode *vnode);
-int     vfs_mount_root_dev(const char *name, const char *type);
+int     vfs_mount_root_dev(dev_t rdev, const char *type);
 int     vfs_bind(struct vnode *dir, struct vnode *root);
 int     vfs_mount(const char *type, const char *dir, int flags, void *data, struct uio *uio);
 

@@ -84,6 +84,24 @@ static int rd_probe()
     return 0;
 }
 
+/**
+ * Says which device the RAM disk is, and how big, for the kernel that
+ * mounts it as the root.
+ *
+ * @param dev   set to its number
+ * @param size  set to its size
+ * @return 0, or `-ENODEV` without one
+ */
+int rd_device(dev_t *dev, size_t *size)
+{
+    if (!rd_addr)
+        return -ENODEV;
+
+    *dev = DEV(1, 0);
+    *size = rd_size;
+    return 0;
+}
+
 /** Returns the RAM disk's block size: 1, it is read byte by byte. */
 static size_t rd_getbs(struct devid *dd __unused)
 {

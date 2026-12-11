@@ -9,6 +9,7 @@ struct dev;
 #include <mm/vm.h>
 #include <fs/vfs.h>
 #include <fs/iobuf.h>
+#include <fs/devno.h>
 
 /*
  * The device layer (dev/kdev.c): devices, by their major number, block or
@@ -46,6 +47,10 @@ struct dev {
     struct dev *(*mux)(struct devid *dev);    /* the driver for a minor number */
     size_t  (*getbs)(struct devid *dev);      /* a block device's block size */
     int     (*sync)(void);                    /* writes a block device's cached writes */
+
+    /* a device's number from its name, as `root=` says it (`/dev/hda2`):
+     * 0, or `-ENODEV` if the name isn't one of this driver's */
+    int     (*lookup)(const char *name, dev_t *dev);
 };
 
 /* Registering devices, and the operations on them (dev/kdev.c). */
@@ -53,6 +58,7 @@ void    kdev_init(void);
 void    kdev_chrdev_register(devid_t major, struct dev *dev);
 void    kdev_blkdev_register(devid_t major, struct dev *dev);
 int     kdev_sync(void);
+int     kdev_lookup(const char *name, dev_t *dev);
 
 ssize_t kdev_read(struct devid *dd, off_t offset, struct iobuf *io);
 ssize_t kdev_write(struct devid *dd, off_t offset, struct iobuf *io);
@@ -62,11 +68,7 @@ int     kdev_map(struct devid *dd, struct vm_space *vm_space, struct vm_entry *v
 /* Opens a device file: its driver's file operations become the file's. */
 int     kdev_file_open(struct devid *dd, struct file *file);
 
-/* A device number from its major and minor numbers, and back; a vnode's
- * device as a devid. */
-#define DEV(major, minor) ((dev_t)(((major) & 0xFF) << 8) | ((minor) & 0xFF))
-#define DEV_MAJOR(dev)    ((devid_t)(((dev) >> 8) & 0xFF))
-#define DEV_MINOR(dev)    ((devid_t)(((dev) >> 0) & 0xFF))
+/* A vnode's device as a devid (the device numbers are fs/devno.h's). */
 #define VNODE_DEV(vnode)  ((struct devid){.type = (vnode)->mode & S_IFMT, .major = DEV_MAJOR((vnode)->rdev), .minor = DEV_MINOR((vnode)->rdev)})
 
 /* Some drivers that are named elsewhere. */

@@ -12,6 +12,6 @@ extern struct fs initramfs;
 int initramfs_archiver_register(struct fs *fs);
 
 /* Unpacks the boot loader's module as the root filesystem. */
-int load_ramdisk(module_t *module);
+int initramfs_load(dev_t rdev, size_t size);
 
 #endif /* ! _FS_INITRAMFS_H */

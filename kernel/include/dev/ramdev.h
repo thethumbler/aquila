@@ -15,4 +15,7 @@ struct ramdev_priv {
 
 extern struct dev rddev;
 
+/* The RAM disk's number and size, if the boot loader loaded one. */
+int rd_device(dev_t *dev, size_t *size);
+
 #endif /* ! _DEV_RAMDEV_H */

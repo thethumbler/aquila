@@ -28,5 +28,6 @@ size_t vm_cache_dirty_pages(void);
 int  vm_cache_flush(struct vnode *vnode);
 int  vm_cache_flush_all(void);
 void vm_cache_flusher_start(void);
+int  vfs_flusher_add(void (*periodic)(void));
 
 #endif /* ! _FS_PAGECACHE_H */

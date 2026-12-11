@@ -10,7 +10,6 @@
 #include <core/panic.h>
 #include <mm/mm.h>
 
-#include <dev/ramdev.h>
 #include <fs/vfs.h>
 #include <fs/initramfs.h>
 #include <fs/devfs.h>
@@ -43,21 +42,20 @@ int initramfs_archiver_register(struct fs *fs)
  * Mounts the RAM disk as the root filesystem. The kernel can't go on
  * without a root: if no archiver can read the RAM disk, it panics.
  *
- * @param module  the boot loader's module that holds the RAM disk
+ * @param rdev  the RAM disk's device number
+ * @param size  its size
  * @return what mounting the root returns
  */
-int load_ramdisk(module_t *module)
+int initramfs_load(dev_t rdev, size_t size)
 {
     printk("kernel: loading ramdisk\n");
 
     rd_dev = kmalloc(sizeof(struct vnode), &M_VNODE, M_ZERO);
     if (!rd_dev) return -ENOMEM;
 
-    extern size_t rd_size;
-
     rd_dev->mode = S_IFBLK;
-    rd_dev->rdev = DEV(1, 0);
-    rd_dev->size = rd_size;
+    rd_dev->rdev = rdev;
+    rd_dev->size = size;
     rd_dev->fs   = &devfs;
 
     struct vnode *root = NULL;

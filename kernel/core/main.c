@@ -17,6 +17,7 @@
 #include <mm/pmap.h>
 #include <mm/vm.h>
 #include <dev/dev.h>
+#include <dev/ramdev.h>
 #include <fs/vfs.h>
 #include <fs/initramfs.h>
 #include <sys/proc.h>
@@ -56,12 +57,20 @@ void kmain(struct boot *boot)
     if (!kargs_get("root", &root) && root) {
         kargs_get("rootfstype", &rootfstype);
 
-        if ((err = vfs_mount_root_dev(root, rootfstype))) {
+        dev_t rdev;
+
+        if ((err = kdev_lookup(root, &rdev)) || (err = vfs_mount_root_dev(rdev, rootfstype))) {
             printk("kernel: can't mount %s: error %d\n", root, -err);
             panic("could not mount the root filesystem");
         }
     } else if (boot->modules_count) {
-        load_ramdisk(&boot->modules[0]);
+        dev_t rdev;
+        size_t size;
+
+        if (rd_device(&rdev, &size))
+            panic("the RAM disk isn't there");
+
+        initramfs_load(rdev, size);
     } else {
         panic("No modules loaded: unable to load ramdisk");
     }

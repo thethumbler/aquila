@@ -6,7 +6,6 @@
 #include <fs/vfs.h>
 #include <fs/pagecache.h>
 #include <fs/iobuf.h>
-#include <dev/dev.h>
 #include <mm/vm.h>
 
 /**
@@ -52,19 +51,18 @@ ssize_t vfs_write_raw(struct vnode *vnode, off_t off, struct iobuf *io)
     if (!vnode)
         return -EINVAL;
 
-    /* a device node: the driver writes it */
-    if (ISDEV(vnode))
-        return kdev_write(&VNODE_DEV(vnode), off, io);
+    /* a device node: the device layer writes it */
+    const struct fs *fs = ISDEV(vnode) ? vfs_devnode() : vnode->fs;
 
     /* invalid request */
-    if (!vnode->fs)
-        return -EINVAL;
+    if (!fs)
+        return ISDEV(vnode) ? -ENODEV : -EINVAL;
 
     /* the filesystem doesn't support it */
-    if (!vnode->fs->vops.write)
+    if (!fs->vops.write)
         return -ENOSYS;
 
-    return vnode->fs->vops.write(vnode, off, io);
+    return fs->vops.write(vnode, off, io);
 }
 
 /**

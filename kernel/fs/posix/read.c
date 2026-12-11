@@ -8,7 +8,6 @@
 #include <fs/vfs.h>
 #include <fs/iobuf.h>
 #include <core/arch.h>
-#include <dev/dev.h>
 #include <sys/sched.h>
 
 #include <aquila/fcntl.h>

@@ -12,7 +12,6 @@
 #include <sys/sched.h>
 #include <aquila/fcntl.h>
 #include <aquila/errno.h>
-#include <dev/dev.h>
 
 MALLOC_DEFINE(M_VNODE, "vnode", "vnode structure");
 MALLOC_DEFINE(M_FS_LIST, "fs-list", "filesystems list");
@@ -65,6 +64,29 @@ int vfs_bind(struct vnode *dir, struct vnode *root)
     root->covered = dir;
 
     return 0;
+}
+
+/* what the device layer does for a device node (vfs_devnode_register()) */
+static const struct fs *devnode;
+
+/**
+ * Registers what the device layer does for a device node: its `vops` read,
+ * write, ioctl and map it, its `fops.open` opens a file on it.
+ *
+ * @param ops  a filesystem type that has only those
+ */
+void vfs_devnode_register(const struct fs *ops)
+{
+    devnode = ops;
+}
+
+/**
+ * Returns what the device layer does for a device node, or NULL if it
+ * didn't register (a kernel without devices).
+ */
+const struct fs *vfs_devnode(void)
+{
+    return devnode;
 }
 
 /**

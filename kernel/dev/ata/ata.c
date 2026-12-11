@@ -14,6 +14,7 @@
 #include <core/system.h>
 #include <core/module.h>
 #include <core/kargs.h>
+#include <core/string.h>
 
 #include <cpu/io.h>
 #include <dev/dev.h>
@@ -589,9 +590,23 @@ static int ata_probe()
     return 0;
 }
 
+/** Gets the device number of an ATA disk partition, by its name
+ * (`/dev/hda1` to `/dev/hdd4`), for `root=`. Returns 0, or `-ENODEV` for
+ * another name. */
+static int ata_lookup(const char *name, dev_t *dev)
+{
+    if (strncmp(name, "/dev/hd", 7) || name[7] < 'a' || name[7] > 'd' ||
+        name[8] < '1' || name[8] > '4' || name[9])
+        return -ENODEV;
+
+    *dev = DEV(3, (name[7] - 'a') * 64 + name[8] - '0');
+    return 0;
+}
+
 struct dev atadev = {
     .name  = "ata",
     .probe = ata_probe,
+    .lookup = ata_lookup,
     .bread  = ata_read,
     .bwrite = ata_write,
     .getbs = ata_getbs,

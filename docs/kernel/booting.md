@@ -137,7 +137,7 @@ architecture:
    - with `root=` on the command line, that disk partition is mounted,
      as ext2 unless `rootfstype=` says otherwise;
    - otherwise the first module is the *initramfs*, a `cpio` archive
-     (`make initrd`), mounted as it is (`load_ramdisk()`,
+     (`make initrd`), mounted as it is (`initramfs_load()`,
      [`fs/initramfs/initramfs.c`](../../kernel/fs/initramfs/initramfs.c)):
      a read-only filesystem whose files are read from the module's memory,
      where the boot loader left it;
