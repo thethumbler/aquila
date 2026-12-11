@@ -8,7 +8,10 @@
 
 #define UTSNAME_MACHINE  "aarch64"
 
-/* The machine that the programs it runs are built for (sys/binfmt/elf.c). */
+/* The ELF class (bits) and machine of the programs it runs, and of its own
+ * file (sys/elf.h, sys/binfmt/elf.c). */
+#define ELF_BITS         64
+#define ELF_CLASS        2        /* ELFCLASS64 */
 #define ELF_MACHINE      0x00B7   /* EM_AARCH64 */
 
 #include_next <config.h>

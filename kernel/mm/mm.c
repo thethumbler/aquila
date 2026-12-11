@@ -429,20 +429,6 @@ void mm_setup(struct boot *boot)
         ram = ram_end;
     }
 
-#ifdef ARCH_RAM_MAX
-    /* only what the kernel maps can be used (i386's direct map) */
-    if (ram_end > ARCH_RAM_MAX) {
-        ram = 0;
-
-        for (int i = 0; i < boot->mmap_count; ++i)
-            if (boot->mmap[i].type == MMAP_USABLE && boot->mmap[i].start < ARCH_RAM_MAX)
-                ram += MIN(boot->mmap[i].end, ARCH_RAM_MAX) - boot->mmap[i].start;
-
-        printk("kernel: only the first %ld MiB are used\n", (uint64_t) (ARCH_RAM_MAX >> 20));
-        ram_end = ARCH_RAM_MAX;
-    }
-#endif
-
     /* the buddy allocator works in blocks of BUDDY_MAX_BS, so round up to
      * the next one; what's past RAM is set unusable (mm_mark_unusable()),
      * and only RAM is handed out (buddy_reserved_done()) */

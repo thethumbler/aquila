@@ -11,6 +11,9 @@ typedef long int  off_t;
 
 typedef long int  ssize_t;
 
+/* A pointer's width in bits, from the compiler: 32 or 64. */
+#define POINTER_WIDTH  (__SIZEOF_POINTER__ * 8)
+
 /* Physical and virtual addresses: as wide as a pointer on every architecture
  * (the kernel has no PAE). */
 typedef uintptr_t paddr_t;

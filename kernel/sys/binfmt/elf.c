@@ -20,18 +20,12 @@
 
 /* The kernel runs only programs of its own class and machine (the
  * machine comes from the architecture's config.h). */
-#ifndef ELF_MACHINE
-#error "the architecture's config.h has no ELF_MACHINE"
+#if !defined(ELF_MACHINE) || !defined(ELF_CLASS) || !defined(ELF_BITS)
+#error "the architecture's config.h has no ELF_BITS, ELF_CLASS or ELF_MACHINE"
 #endif
 
-#if ARCH_BITS==32
-#define ELF_CLASS       ELFCLASS32
-typedef struct elf32_hdr  elf_hdr;
-typedef struct elf32_phdr elf_phdr;
-#else
-#define ELF_CLASS       ELFCLASS64
-typedef struct elf64_hdr  elf_hdr;
-typedef struct elf64_phdr elf_phdr;
+#if ELF_CLASS != ELFCLASS32 && ELF_CLASS != ELFCLASS64
+#error "ELF_CLASS is neither ELFCLASS32 nor ELFCLASS64"
 #endif
 
 /**

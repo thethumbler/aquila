@@ -218,11 +218,14 @@ int vprintk(const char *fmt, va_list args)
                     break;
                 case 'p':   /* a pointer */
                     ret += puts("0x");
-#if ARCH_BITS==32
-                    ret += putx((uint32_t)va_arg(args, uint32_t));
-#elif ARCH_BITS==64 
-                    ret += putlx((uint64_t)va_arg(args, uint64_t));
-#endif
+                    {
+                        uintptr_t p = (uintptr_t) va_arg(args, void *);
+
+                        if (POINTER_WIDTH == 64)
+                            ret += putlx((uint64_t) p);
+                        else
+                            ret += putx((uint32_t) p);
+                    }
                     break;
                 default:
                     ret += putc(*(--fmt));

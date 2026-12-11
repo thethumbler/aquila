@@ -88,20 +88,17 @@ static inline hash_t hashmap_digest(const void *_id, size_t size)
      * multiples of 4096, would mostly collide in a sum of the bytes */
     const unsigned char *id = (const unsigned char *) _id;
 
-#if ARCH_BITS==64
-    hash_t hash = 14695981039346656037ULL;
-    const hash_t prime = 1099511628211ULL;
-#else
-    hash_t hash = 2166136261U;
-    const hash_t prime = 16777619U;
-#endif
+    uint32_t hash = 2166136261U;
+    const uint32_t prime = 16777619U;
 
     while (size--) {
         hash ^= *id++;
         hash *= prime;
     }
 
-    return hash;
+    /* 32 bits on every architecture, so the same keys land in the same
+     * buckets */
+    return (hash_t) hash;
 }
 
 /** Doubles a table's buckets, and moves each entry to its new bucket.

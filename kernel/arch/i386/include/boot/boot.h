@@ -131,6 +131,34 @@ static inline struct boot *process_multiboot_info(multiboot_info_t *info)
     if (info->flags & MULTIBOOT_INFO_MEM_MAP)
         boot.mmap_count = build_multiboot_mmap(info, boot.mmap, MULTIBOOT_MMAP_MAX);
 
+#ifdef ARCH_RAM_MAX
+    /*
+     * Only what the kernel maps can be used (i386's direct map): clip the
+     * memory the generic code is told about, so it never sees the rest.
+     */
+    int clipped = boot.total_mem > ARCH_RAM_MAX / 1024;
+
+    if (clipped)
+        boot.total_mem = ARCH_RAM_MAX / 1024;
+
+    for (int i = 0; i < boot.mmap_count; ++i) {
+        mmap_t *m = &boot.mmap[i];
+
+        if (m->type != MMAP_USABLE || m->end <= ARCH_RAM_MAX)
+            continue;
+
+        if (m->start >= ARCH_RAM_MAX)
+            m->type = MMAP_RESERVED;    /* all of it is out of reach */
+        else
+            m->end = ARCH_RAM_MAX;
+
+        clipped = 1;
+    }
+
+    if (clipped)
+        printk("x86: only the first %ld MiB are used\n", (uint64_t) (ARCH_RAM_MAX >> 20));
+#endif
+
 #ifdef MULTIBOOT_GFX
     /*
      * The linear framebuffer, from the VBE mode information (GRUB) or from

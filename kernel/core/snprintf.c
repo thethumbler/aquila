@@ -185,11 +185,14 @@ int vsnprintf(char *s, size_t n, const char *fmt, va_list args)
                         break;
                     case 'p':   /* a pointer */
                         ret += snputs(s + ret, n - ret, "0x");
-#if ARCH_BITS==32
-                        ret += snputx(s + ret, n - ret, (uint32_t)va_arg(args, uint32_t));
-#else
-                        ret += snputlx(s + ret, n - ret, (uint64_t)va_arg(args, uint64_t));
-#endif
+                        {
+                            uintptr_t p = (uintptr_t) va_arg(args, void *);
+
+                            if (POINTER_WIDTH == 64)
+                                ret += snputlx(s + ret, n - ret, (uint64_t) p);
+                            else
+                                ret += snputx(s + ret, n - ret, (uint32_t) p);
+                        }
                         break;
                     
                     case 'b':   /* a byte in binary */

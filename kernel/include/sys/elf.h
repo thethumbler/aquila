@@ -2,6 +2,7 @@
 #define _ELF_H
 
 #include <stdint.h>
+#include <config.h>
 
 /*
  * The ELF format's structures and constants, as the ELF specification
@@ -213,16 +214,21 @@ struct elf64_sym {
     elf64_xword st_size;
 };
 
-/* The kernel's own section header and symbol types: its ELF class is
- * the word size. A Multiboot loader passes the kernel file's own section
- * headers and symbols. */
-#if __SIZEOF_POINTER__ == 8
-typedef struct elf64_shdr elf_shdr_t;
-typedef struct elf64_sym  elf_sym_t;
-#else
-typedef struct elf32_shdr elf_shdr_t;
-typedef struct elf32_sym  elf_sym_t;
+/* The kernel's own ELF class, from the architecture's config.h (ELF_BITS):
+ * the header, program header, section header and symbol types of the
+ * programs it runs, and of its own file (a Multiboot loader passes the
+ * kernel file's own section headers and symbols). */
+#ifndef ELF_BITS
+#error "the architecture's config.h has no ELF_BITS"
 #endif
+
+#define ELF_STRUCT_(bits, name) struct elf##bits##_##name
+#define ELF_STRUCT(bits, name)  ELF_STRUCT_(bits, name)
+
+typedef ELF_STRUCT(ELF_BITS, hdr)  elf_hdr;
+typedef ELF_STRUCT(ELF_BITS, phdr) elf_phdr;
+typedef ELF_STRUCT(ELF_BITS, shdr) elf_shdr_t;
+typedef ELF_STRUCT(ELF_BITS, sym)  elf_sym_t;
 
 /** An ELF32 program header: a segment to load. */
 struct elf32_phdr {
