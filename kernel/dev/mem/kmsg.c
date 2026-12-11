@@ -16,7 +16,6 @@
 #include <memdev.h>
 
 struct dev kmsgdev;
-extern struct ringbuf *kmsg;
 
 /* the readers of /dev/kmsg waiting for messages */
 static struct waitq kmsg_wait_q;

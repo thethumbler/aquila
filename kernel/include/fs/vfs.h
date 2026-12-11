@@ -213,6 +213,7 @@ struct fs_list {
 };
 
 extern struct fs_list *registered_fs;
+extern struct queue *mounts;   /* the mounts (fs/mount.c), for /proc/mounts */
 extern struct vnode *vfs_root;
 
 /* can_read, can_write and eof functions for files that always or never

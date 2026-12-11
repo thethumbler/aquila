@@ -51,4 +51,7 @@ void earlycon_disable(void);
 /* Registers a console that shows the kernel's messages from now on. */
 void printk_console(void (*write)(const char *s, size_t len));
 
+/* The early console's font, 256 8x16 glyphs (the architecture's). */
+extern const unsigned char font_8x16[];
+
 #endif

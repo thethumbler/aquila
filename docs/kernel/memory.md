@@ -118,7 +118,7 @@ MALLOC_DEFINE(M_VM_ENTRY, "vm-entry", "virtual memory map entry");
 struct vm_entry *e = kmalloc(sizeof(struct vm_entry), &M_VM_ENTRY, M_ZERO);
 ```
 
-Each type counts its objects and bytes, and `/proc/kvmem` lists them, so
+Each type counts its objects and bytes (`kmalloc_types_each()`), and `/proc/kvmem` lists them, so
 a leak shows up as one type's count that only grows. `M_ZERO` asks for
 zeroed memory. `kmalloc()` returns `NULL` when its region of addresses
 is full, or RAM is.

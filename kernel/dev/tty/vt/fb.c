@@ -8,6 +8,7 @@
  */
 
 #include <core/system.h>
+#include <console/earlycon.h>
 #include <core/string.h>
 #include <dev/fbdev.h>
 #include <dev/vt.h>
@@ -16,10 +17,8 @@
 #define FONT_H  16
 
 /* the font: code page 437, from the early console */
-extern const unsigned char font_8x16[];
 
 /* the framebuffer device, if the kernel has a framebuffer driver */
-extern struct fbdev *fbdev_primary(void) __attribute__((weak));
 
 static uint8_t *fb;
 static uint32_t pitch, bytes_pp;

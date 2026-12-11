@@ -290,3 +290,15 @@ void kvmem_guardtest(void)
 
     printk("kvmem: the guard page didn't fault\n");
 }
+
+/**
+ * Calls a function for each malloc type, with what it counts.
+ *
+ * @param fn   the function
+ * @param arg  passed to it
+ */
+void kmalloc_types_each(void (*fn)(const struct malloc_type *type, void *arg), void *arg)
+{
+    queue_for (node, malloc_types)
+        fn(node->value, arg);
+}

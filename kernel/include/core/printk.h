@@ -42,4 +42,9 @@ int name(int level, const char *fmt, ...) \
 #define LOGGER_DECLARE(name) \
 int name(int level, const char *fmt, ...);
 
+/* The kernel's message buffer, which /dev/kmsg reads and the virtual
+ * terminals replay (core/printk.c). */
+struct ringbuf;
+extern struct ringbuf *kmsg;
+
 #endif /* ! _PRINTK_H */

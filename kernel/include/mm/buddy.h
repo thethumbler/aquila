@@ -2,6 +2,7 @@
 #define _MM_BUDDY_H
 
 #include <mm/mm.h>
+#include <ds/buddy.h>
 
 /* The buddy allocator (mm/buddy.c): physical memory, in blocks of 2^n
  * pages. */
@@ -25,5 +26,8 @@ int     buddy_setup(size_t total_mem);
 paddr_t buddy_alloc(int zone, size_t size);
 void    buddy_free(int zone, paddr_t paddr, size_t size);
 void    buddy_set_unusable(paddr_t paddr, size_t size);
+
+/* The buddy allocator's blocks, per zone and order (mm/buddy.c). */
+extern struct buddy buddies[BUDDY_ZONE_NR][BUDDY_MAX_ORDER+1];
 
 #endif /* !_MM_BUDDY_H */

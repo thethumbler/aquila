@@ -470,9 +470,10 @@ static void vm_cache_page_dirty(struct vm_object *vm_object, struct vm_page *vm_
  */
 static void vm_cache_dirty_throttle(void)
 {
-    extern size_t k_total_mem;
+    struct mm_stats ms;
+    mm_stats(&ms);
 
-    if (dirty_pages > k_total_mem / PAGE_SIZE / 8)
+    if (dirty_pages > ms.total / PAGE_SIZE / 8)
         flush_objects(0);
 }
 

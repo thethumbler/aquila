@@ -9,9 +9,7 @@
 #include <core/module.h>
 
 /* A module's init function. */
-typedef void (*__ctor)(void);
 
-extern __ctor __minit[], __minit_end[];
 
 /**
  * Runs the init function of every built-in module, at boot.

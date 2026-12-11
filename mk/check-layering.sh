@@ -21,6 +21,11 @@
 # layer's own headers (sys/proc.h, sys/sched.h...): the headers listed in
 # SYS_SERVICES below.
 #
+# An `extern` declaration in a .c file is a violation too: a symbol that
+# another file defines belongs in a header, as an accessor or a registration,
+# or a subsystem's own header for its own counters. Those are listed in the
+# baseline as "<file> extern:<name>".
+#
 # core/main.c ties the subsystems together, and is left out. arch/ is
 # the other side of the arch_*() contract, and isn't checked.
 #
@@ -74,7 +79,20 @@ for sub in core mm sys fs dev net; do
             esac
         done
     done
-done | sort -u > "$found"
+done > "$found.inc"
+
+# An `extern` in a .c file reaches into another file without the owner's
+# header saying so: a subsystem's own symbols, and linker symbols, are the
+# known ones; anything else belongs in a header (an accessor, or a
+# registration).
+for sub in core mm sys fs dev net; do
+    for f in $(find kernel/$sub -name '*.c' 2>/dev/null | sort); do
+        sed -n 's/^[[:space:]]*extern[[:space:]].*[ *]\([A-Za-z_0-9]*\)[[;(,].*/\1/p' "$f" |
+        while read -r name; do echo "$f extern:$name"; done
+    done
+done >> "$found.inc"
+
+sort -u "$found.inc" > "$found"; rm -f "$found.inc"
 
 if [ "$1" = "--update" ]; then
     cp "$found" "$BASELINE"

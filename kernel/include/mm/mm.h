@@ -21,6 +21,27 @@
 
 struct pmap;
 
+/* How much memory there is, and what it is used for. */
+struct mm_stats {
+    size_t total;           /* RAM, in bytes */
+    size_t used;            /* of it, what isn't free */
+    size_t kvmem_used;      /* what the kernel's allocator holds in objects */
+    size_t kvmem_objs;      /* how many objects */
+    size_t slab_used;       /* what the slabs' pages are */
+};
+
+void   mm_stats(struct mm_stats *stats);
+
+/* How many free blocks of an order (a page's size times two to the order)
+ * a zone (`BUDDY_ZONE_*`) has. */
+size_t mm_free_blocks(int zone, int order);
+
+/* Memory the allocators' own tables take at boot (mm/mm.c). */
+void *mm_boot_alloc(size_t size, size_t align);
+
+/* The counters behind mm_stats() (mm/buddy.c, mm/kvmem.c, mm/slab.c). */
+extern size_t k_total_mem, k_used_mem, kvmem_used, kvmem_obj_cnt, slab_used;
+
 /* Sets up physical memory at boot. */
 void mm_setup(struct boot *boot);
 

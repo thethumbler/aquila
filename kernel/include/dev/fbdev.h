@@ -5,7 +5,7 @@
 
 /* Registers a framebuffer, and returns the first one. */
 int fbdev_register(int, void*);
-struct fbdev *fbdev_primary(void);
+struct fbdev *fbdev_primary(void) __attribute__((weak));   /* NULL without the framebuffer driver */
 
 /* The kinds of framebuffer drivers. */
 #define FBDEV_TYPE_VESA 1

@@ -51,7 +51,8 @@ struct vcache procfs_vcache = {0};
 static ssize_t procfs_meminfo(off_t off, size_t size, char *buf)
 {
     char meminfo_buf[512];
-    extern size_t k_total_mem, k_used_mem, kvmem_used, kvmem_obj_cnt, slab_used;
+    struct mm_stats ms;
+    mm_stats(&ms);
 
     int sz = snprintf(meminfo_buf, 512, 
             "MemTotal: %d kB\n"
@@ -61,13 +62,13 @@ static ssize_t procfs_meminfo(off_t off, size_t size, char *buf)
             "KVMemUsed: %d KB\n"
             "KVMemObjCnt: %d\n"
             "Slab: %d kB\n",
-            (int) (k_total_mem/1024),
-            (int) ((k_total_mem-k_used_mem)/1024),
+            (int) (ms.total/1024),
+            (int) ((ms.total-ms.used)/1024),
             (int) (vm_cache_pages() * (PAGE_SIZE / 1024)),
             (int) (vm_cache_dirty_pages() * (PAGE_SIZE / 1024)),
-            (int) (kvmem_used/1024),
-            (int) kvmem_obj_cnt,
-            (int) (slab_used/1024)
+            (int) (ms.kvmem_used/1024),
+            (int) ms.kvmem_objs,
+            (int) (ms.slab_used/1024)
             );
 
     if (off < sz) {
@@ -79,22 +80,33 @@ static ssize_t procfs_meminfo(off_t off, size_t size, char *buf)
     return 0;
 }
 
+/* what /proc/kvmem's text is made of so far */
+struct kvmem_text {
+    char buf[1024];
+    int sz;
+};
+
+/** Adds a malloc type's line to /proc/kvmem's text, while there is room. */
+static void kvmem_type_text(const struct malloc_type *type, void *arg)
+{
+    struct kvmem_text *t = arg;
+
+    if ((size_t) t->sz >= sizeof(t->buf))
+        return;
+
+    t->sz += snprintf(t->buf + t->sz, sizeof(t->buf) - t->sz,
+            "%s %d %d\n", type->name, (int) type->nr, (int) type->total);
+}
+
 /** Makes `/proc/kvmem`: the kernel's allocations, by malloc type. */
 static ssize_t procfs_kvmem(off_t off, size_t size, char *buf)
 {
-    extern struct queue *malloc_types;
+    struct kvmem_text t = {.sz = 0};
 
-    char kvmem_buf[1024];
-    int sz = 0;
+    kmalloc_types_each(kvmem_type_text, &t);
 
-    queue_for (node, malloc_types) {
-        struct malloc_type *type = (struct malloc_type *) node->value;
-        sz += snprintf(kvmem_buf + sz, sizeof(kvmem_buf) - sz,
-                "%s %d %d\n", type->name, type->nr, type->total);
-
-        if ((size_t) sz >= sizeof(kvmem_buf))
-            break;
-    }
+    char *kvmem_buf = t.buf;
+    int sz = t.sz;
 
     if (off < sz) {
         ssize_t ret = MIN(size, (size_t)(sz - off));
@@ -169,8 +181,6 @@ static ssize_t procfs_filesystems(off_t off, size_t size, char *buf)
 {
     char fs_buf[512];
 
-    extern struct fs_list *registered_fs;
-
     int sz = 0;
 
     for (struct fs_list *fs = registered_fs; fs; fs = fs->next) {
@@ -193,8 +203,6 @@ static ssize_t procfs_cmdline(off_t off, size_t size, char *buf)
 {
     char cmdline_buf[512];
 
-    extern struct boot *__kboot;
-
     int sz = snprintf(cmdline_buf, 512, "%s\n", __kboot->cmdline);
 
     if (off < sz) {
@@ -210,8 +218,6 @@ static ssize_t procfs_cmdline(off_t off, size_t size, char *buf)
 static ssize_t procfs_rdcmdline(off_t off, size_t size, char *buf)
 {
     char rdcmdline_buf[512];
-
-    extern struct boot *__kboot;
 
     /* none, from a disk (root=): an empty line */
     char *cmdline = __kboot->modules_count ? __kboot->modules[0].cmdline : "";
@@ -232,7 +238,6 @@ static ssize_t procfs_mounts(off_t off, size_t size, char *buf)
 {
     char mounts_buf[4096];
 
-    extern struct queue *mounts;
     int sz = 0;
 
     queue_for (node, mounts) {
@@ -258,20 +263,18 @@ static ssize_t procfs_buddyinfo(off_t off, size_t size, char *buf)
 {
     char buddyinfo_buf[4096];
 
-    extern struct buddy buddies[BUDDY_ZONE_NR][BUDDY_MAX_ORDER+1];
-
     int sz = 0;
 
     sz += snprintf(buddyinfo_buf + sz, sizeof(buddyinfo_buf) - sz, "Zone DMA\n");
     for (int i = 0; i < BUDDY_MAX_ORDER + 1; ++i) {
         sz += snprintf(buddyinfo_buf + sz, sizeof(buddyinfo_buf) - sz, "2^%d: %d\n",
-                12 + i, buddies[0][i].usable);
+                12 + i, (int) mm_free_blocks(0, i));
     }
 
     sz += snprintf(buddyinfo_buf + sz, sizeof(buddyinfo_buf) - sz, "\nZone Normal\n");
     for (int i = 0; i < BUDDY_MAX_ORDER + 1; ++i) {
         sz += snprintf(buddyinfo_buf + sz, sizeof(buddyinfo_buf) - sz, "2^%d: %d\n",
-                12 + i, buddies[1][i].usable);
+                12 + i, (int) mm_free_blocks(1, i));
     }
 
     sz += snprintf(buddyinfo_buf + sz, sizeof(buddyinfo_buf) - sz, "\n");

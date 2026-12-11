@@ -16,8 +16,9 @@
 
 #include <mm/pmap.h>
 #include <mm/mm.h>
-#include <mm/vm.h>
+#include <ds/buddy.h>
 #include <mm/buddy.h>
+#include <mm/vm.h>
 
 
 /* a page structure for every page of RAM, up to its end (mm_setup) */
@@ -353,7 +354,6 @@ static int boot_usable(struct boot *boot, paddr_t start, size_t size)
  * RAM, free, and in the boot mapping. Panics if there's none. */
 static void boot_mem_place(struct boot *boot, size_t size)
 {
-    extern char kernel_end;
     paddr_t start = PAGE_ROUND((uintptr_t) &kernel_end), end;
 
     while ((end = boot_left(boot, start, size)))
@@ -474,8 +474,34 @@ void mm_setup(struct boot *boot)
     }
 
     /* what /proc/meminfo reports as the total */
-    extern size_t k_total_mem;
     k_total_mem = ram;
 
     arch_mm_setup();
+}
+
+/**
+ * Says how much memory there is and what it is used for, for
+ * `/proc/meminfo`.
+ *
+ * @param stats  set to the counts
+ */
+void mm_stats(struct mm_stats *stats)
+{
+    stats->total      = k_total_mem;
+    stats->used       = k_used_mem;
+    stats->kvmem_used = kvmem_used;
+    stats->kvmem_objs = kvmem_obj_cnt;
+    stats->slab_used  = slab_used;
+}
+
+/**
+ * Counts a zone's free blocks of an order, for `/proc/buddyinfo`.
+ *
+ * @param zone   `BUDDY_ZONE_DMA` or `BUDDY_ZONE_NORMAL`
+ * @param order  the block's order
+ * @return how many there are
+ */
+size_t mm_free_blocks(int zone, int order)
+{
+    return buddies[zone][order].usable;
 }

@@ -42,4 +42,7 @@ MALLOC_DECLARE(M_HASHMAP_NODE);
 void *kmalloc(size_t size, struct malloc_type *type, int flags);
 void kfree(void *);
 
+/* Calls `fn` for each malloc type (for /proc/kvmem). */
+void kmalloc_types_each(void (*fn)(const struct malloc_type *type, void *arg), void *arg);
+
 #endif /* ! _CORE_KMALLOC_H */

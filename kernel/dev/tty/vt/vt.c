@@ -858,7 +858,6 @@ static struct dev vcsdev = {
  * set up. */
 static void vt_kmsg_replay(void)
 {
-    extern struct ringbuf *kmsg;
     char buf[128];
     size_t len = ringbuf_available(kmsg);
 

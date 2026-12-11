@@ -41,7 +41,6 @@ static size_t zone_blocks[BUDDY_ZONE_NR];
  * aside: their size depends on how much RAM there is. */
 static inline void *alloc(size_t size, size_t align)
 {
-    extern void *mm_boot_alloc(size_t size, size_t align);
     return mm_boot_alloc(size, align);
 }
 
@@ -378,15 +377,11 @@ int buddy_setup(size_t total_mem)
     }
 
     /* the kernel's own memory (the linker script's symbols) */
-    extern char kernel_start;
-    extern char kernel_end;
 
     kstart = (uintptr_t) &kernel_start;
     kend   = (uintptr_t) &kernel_end;
 
     buddy_set_unusable(kstart, kend - kstart);
-
-    extern struct boot *__kboot;
 
     if (__kboot->symtab) {
         elf_shdr_t *shdr = __kboot->symtab;

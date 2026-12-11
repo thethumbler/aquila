@@ -52,4 +52,11 @@ struct boot {
     elf_shdr_t *strtab;
 };
 
+/* What the boot loader passed, kept by the architecture's boot code. */
+extern struct boot *__kboot;
+
+/* The kernel's image, from the linker script: where it starts and ends. */
+extern char kernel_start;
+extern char kernel_end;
+
 #endif
