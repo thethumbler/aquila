@@ -6,3 +6,4 @@ obj-y += string.o
 obj-y += kargs.o
 obj-y += time.o
 obj-y += compiler.o
+obj-y += random.o

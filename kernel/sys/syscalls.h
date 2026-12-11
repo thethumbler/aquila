@@ -43,7 +43,7 @@
 
 #include <mm/vm.h>
 #include <sys/reboot.h>
-#include <dev/random.h>
+#include <core/random.h>
 
 
 LOGGER_DECLARE(syscall_log)

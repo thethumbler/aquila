@@ -15,7 +15,7 @@
 #include <sys/sched.h>
 #include <sys/signal.h>
 #include <ds/list.h>
-#include <dev/random.h>
+#include <core/random.h>
 #include <sys/callout.h>
 #include <fs/vfs.h>
 

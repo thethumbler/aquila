@@ -18,7 +18,7 @@
 #include <core/system.h>
 #include <core/arch.h>
 #include <core/string.h>
-#include <dev/random.h>
+#include <core/random.h>
 #include <ds/hashmap.h>
 #include <fs/vfs.h>
 #include <net/byteorder.h>

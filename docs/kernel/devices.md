@@ -288,7 +288,9 @@ up, and all along without them, they go through the early console (see
 - `/dev/null` reads nothing and takes everything; `/dev/zero` reads
   zeros.
 - `/dev/random` and `/dev/urandom`, the same device
-  ([`dev/mem/random.c`](../../kernel/dev/mem/random.c)): ChaCha20 used
+  ([`dev/mem/random.c`](../../kernel/dev/mem/random.c)), reading the
+  kernel's generator ([`core/random.c`](../../kernel/core/random.c), which
+  the kernel itself uses for hash seeds and TCP): ChaCha20 used
   as a generator, keyed from a pool that the CPU's cycle counter
   (`arch_cycles()`) is stirred into at every tick and every request.
   There is no hardware source: it is good enough for hash seeds and

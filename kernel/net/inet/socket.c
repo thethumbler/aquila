@@ -12,7 +12,7 @@
  */
 
 #include <core/system.h>
-#include <dev/random.h>
+#include <core/random.h>
 #include <core/string.h>
 #include <core/arch.h>
 #include <ds/queue.h>
